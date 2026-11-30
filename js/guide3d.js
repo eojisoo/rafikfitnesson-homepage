@@ -1627,7 +1627,8 @@ function legPressRig(ctx) {
   function body(p) {
     const { B, len } = human;
     resetBody(HIP.clone());
-    const pd = 122 * Math.PI / 180;
+    // 골반은 등받이처럼 뒤로 눕힘 (내릴수록 살짝 더) — 엉덩이 관절이 지나치게 접혀 다리가 배에서 나온 것처럼 보이지 않게
+    const pd = (148 + 12 * p) * Math.PI / 180;
     aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(V(Math.cos(pd), Math.sin(pd))));
     aim(B.spine_01, B.neck_01, wpos(B.spine_01).add(tH));
     const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk), hd = BACK + 0.55;  // 고개는 살짝 들어 발판 쪽을 봄
