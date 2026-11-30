@@ -666,99 +666,131 @@ function tBarRowRig(ctx) {
 //  - 원판은 레버 바깥쪽 봉에 꽂혀 함께 돌아감
 // ============================================================
 function lateralRaiseRig(ctx) {
-  // gym80 원판식 사이드 레터럴 레이즈 — 사용 영상·사진 기준
-  //  - 뒤로 길게 뻗은 벤치 앞쪽 끝에 앉아 기구를 마주 봄
-  //  - 레버 회전축은 각 어깨 앞쪽(기구 위쪽)에, 어깨를 지나는 앞뒤 축 위에 있음
-  //  - 레버는 회전축에서 바깥으로 나와 어깨 쪽으로 돌아온 뒤, 팔 바깥을 따라 내려가 엉덩이 옆 세로 손잡이로 이어짐
-  //  - 원판은 회전축 앞쪽, 팔 바깥 아래쪽 봉에 꽂혀 레버와 함께 돌아감
-  //  - 팔을 옆(살짝 앞, 10°)으로 어깨 높이 바로 아래까지 들어 올림, 팔꿈치는 살짝만 굽힘
+  // gym80 원판식 사이드 레터럴 레이즈 — 매장 기구 사진 기준
+  //  - 작은 의자에 앉아 바로 앞 기둥을 마주 봄 (다리는 기둥 양옆으로)
+  //  - 기둥 위 T자 머리 양쪽에 앞뒤로 긴 회전 원통 — 축은 어깨를 지나는 앞뒤 선
+  //  - 원통 뒤쪽 끝(사람 쪽)에서 손잡이 레버가 팔 바깥으로 내려오고, 아래 끝은 앞으로 꺾인 L자
+  //  - 원통 앞쪽 끝의 물방울 판 → 연결봉(턴버클) → 기둥 앞 V자 레버 끝 (원판 봉). 팔을 들면 원판이 올라감
+  //  - 바닥 앞쪽에 원판 보관 봉
   const { scene, M, human, wpos, aim, resetBody, leg, arm, applyFist, setPath } = ctx;
   const T = 0.075, Y0 = 0.04;
-  const SEAT = 0.5;                          // 벤치 윗면 높이
+  const SEAT = 0.5;
   const SCAP = 10 * Math.PI / 180;           // 살짝 앞쪽으로 드는 각도
-  const TH0 = 8 * Math.PI / 180, TH1 = 84 * Math.PI / 180;
-  const FRONT = 0.32, OUT = 0.14;            // 회전축은 어깨 앞 32cm / 레버는 팔 바깥 14cm
-  const PL_ARM = 0.3;                        // 원판 봉까지 거리 (회전축에서 바깥·아래 대각선)
+  const TH0 = 6 * Math.PI / 180, TH1 = 82 * Math.PI / 180;
+  const REAR = 0.14, FRONT = 0.52;           // 회전 원통: 어깨 앞 14cm ~ 52cm
+  const OUT = 0.06;                          // 손잡이 레버는 팔 바깥 6cm (주먹 가운데를 지남)
+  const LINK = 0.13;                         // 물방울 판: 회전축 → 연결봉 고리
   const mach = new THREE.Group(); scene.add(mach);
   const S = {}, A = {}, Dn = V(0, -1, 0), Raise = {};
-  let Lg = 0.6, towerX = 0.6, kneeFrontX = 0.3;
-  const supports = [];
+  let Lg = 0.6, colX = 0.3, crossY = 1.2, rodLen = {}, Hc = V(0, 0), e0 = {};
   const lev = {};
 
-  // 벤치: 사람 뒤쪽으로 길게
-  const seat = box(0.9, 0.08, 0.32, M.pad); seat.position.set(-0.3, SEAT - 0.04, 0); mach.add(seat);
-  const seatBase = box(0.86, 0.04, 0.22, M.frame); seatBase.position.set(-0.3, SEAT - 0.1, 0); mach.add(seatBase);
-  for (const x of [-0.66, 0.02]) { tube(V(x, Y0), V(x, SEAT - 0.12), T, M.frame, mach); tube(V(x, Y0, -0.18), V(x, Y0, 0.18), T, M.frame, mach); }
-
-  function bar(r, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, r, r), mat); m.castShadow = m.receiveShadow = true; mach.add(m); return m; }
+  function bar(w, h, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, w, h), mat); m.castShadow = m.receiveShadow = true; mach.add(m); return m; }
   function rod(r, mat) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 20), mat); m.castShadow = m.receiveShadow = true; mach.add(m); return m; }
-  function placeBar(m, a, b) { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(d.length(), 1, 1); m.quaternion.setFromUnitVectors(V(1, 0, 0), d.normalize()); }
-  function placeRod(m, a, b) { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); }
+  function placeBar(m, a, b, up) { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(d.length(), 1, 1); m.quaternion.setFromUnitVectors(V(1, 0, 0), d.normalize()); if (up) { const cur = V(0, 1, 0).applyQuaternion(m.quaternion), want = up.clone().sub(d.clone().multiplyScalar(up.dot(d))).normalize(); const ang = Math.atan2(cur.clone().cross(want).dot(d), cur.dot(want)); m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(d, ang)); } }
+  function placeRod(m, a, b) { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(1, Math.max(1e-4, d.length()), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); }
   function disc(r, t, mat) { const m = cyl(r, t, mat, 'y'); mach.add(m); return m; }
 
-  // 레버 회전 좌표: u = 팔 방향, v = 바깥(회전면 안), w = 회전축(앞쪽)
+  // 레버 회전 좌표: u = 팔 방향, v = 바깥(들수록 위로), w = 회전축(앞쪽)
   function frame(s, th) {
     const u = Dn.clone().multiplyScalar(Math.cos(th)).add(Raise[s].clone().multiplyScalar(Math.sin(th))).normalize();
     const v = u.clone().cross(A[s]).normalize();
     if (Dn.clone().cross(A[s]).z * s < 0) v.negate();
     return { u, v, w: A[s].clone() };
   }
-  // 어깨를 원점으로 한 레버 좌표 → 월드 (w는 어깨에서 앞쪽 거리)
   const L = (s, th, a, b, c) => { const f = frame(s, th); return S[s].clone().add(f.u.multiplyScalar(a)).add(f.v.multiplyScalar(b)).add(f.w.multiplyScalar(c)); };
-  const grip = (s, th) => L(s, th, Lg, 0, 0);
-  // 원판: 팔 방향으로 더 나가고 위로는 덜 — 들었을 때 어깨 높이 옆에 머물러 얼굴을 가리지 않음
-  const plateAt = (s, th, dw) => L(s, th, 0.28, OUT + 0.08, FRONT + dw);
+  const grip = (s, th) => L(s, th, Lg, OUT, 0);
+  const linkAt = (s, th) => L(s, th, 0, LINK, FRONT + 0.03);
+  // V자 레버(원판 레버): 기둥 앞 회전점 Hc에서 앞뒤 축(x)으로 돎
+  const rotX = (e, a) => V(e.x, e.y * Math.cos(a) - e.z * Math.sin(a), e.y * Math.sin(a) + e.z * Math.cos(a));
+  const yokeEnd = (s, psi) => Hc.clone().add(rotX(e0[s], -s * psi));
+  function solvePsi(s, th) {
+    const Lk = linkAt(s, th); let lo = -0.4, hi = 1.4;
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (Lk.distanceTo(yokeEnd(s, m)) > rodLen[s]) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
 
   function buildFrame() {
-    // 앞쪽 기둥: 회전축 앞에서 두 회전축을 받침
-    const hubL = L(-1, 0, 0, 0, FRONT), hubR = L(1, 0, 0, 0, FRONT);
-    // 기둥은 회전축보다, 그리고 무릎·발보다 앞에 (회전축은 기둥에서 뒤로 뻗은 팔이 받침)
-    towerX = Math.max(Math.max(hubL.x, hubR.x) + 0.14, kneeFrontX + 0.28);
-    const topY = hubR.y + 0.22;
+    // 회전 원통 (고정 위치에서 축만 돎) + 뒤 끝 은색 캡
+    const front = {};
     for (const s of [-1, 1]) {
-      tube(V(towerX, Y0, 0.16 * s), V(towerX, topY, 0.16 * s), T, M.frame, mach);
-      const hub = s < 0 ? hubL : hubR;
-      // 받침 팔: 기둥에서 회전축 앞쪽으로 축을 따라 곧게 (레버가 도는 길과 겹치지 않음)
-      const front = hub.clone().add(A[s].clone().multiplyScalar(0.07)), atPost = V(towerX, hub.y, front.z);
-      tube(atPost, front, 0.065, M.frame, mach); supports.push([atPost, front]);
-      tube(V(towerX, hub.y, 0.16 * s), atPost, 0.065, M.frame, mach);
-      // 원판 보관 봉 (기둥 앞 아래)
-      const h1 = cyl(0.026, 0.24, M.chrome, 'z'); h1.position.set(towerX + 0.12, 0.42, (0.16 + 0.14) * s); mach.add(h1);
-      for (let i = 0; i < 2; i++) { const pl = cyl(i ? 0.19 : 0.225, 0.04, M.plate, 'z'); pl.position.set(towerX + 0.12, 0.42, (0.24 + i * 0.045) * s); mach.add(pl); }
-      tube(V(towerX, 0.42, 0.16 * s), V(towerX + 0.12, 0.42, 0.16 * s), 0.05, M.frame, mach);
+      const a = L(s, 0, 0, 0, REAR), b = L(s, 0, 0, 0, FRONT);
+      const ax = rod(0.07, M.frame); placeRod(ax, a, b);
+      const cap = rod(0.06, M.chrome); placeRod(cap, a.clone().sub(A[s].clone().multiplyScalar(0.012)), a);
+      front[s] = L(s, 0, 0, 0, FRONT - 0.1);
     }
-    tube(V(towerX, topY, -0.16), V(towerX, topY, 0.16), T, M.frame, mach);
-    tube(V(towerX, Y0, -0.3), V(towerX, Y0, 0.3), T, M.frame, mach);
-    for (const s of [-1, 1]) tube(V(towerX - 0.05, Y0, 0.3 * s), V(towerX + 0.35, Y0, 0.3 * s), T, M.frame, mach);
-    // 바닥 빔: 기둥 ↔ 벤치 (두 발 사이)
-    tube(V(0.02, Y0), V(towerX, Y0), T, M.frame, mach);
+    // T자 머리: 두 원통을 잇는 가로대 + 가운데 기둥 (기둥은 무릎 사이로 내려감)
+    tube(front[-1], front[1], 0.09, M.frame, mach);
+    colX = (front[-1].x + front[1].x) / 2; crossY = (front[-1].y + front[1].y) / 2;
+    const col = box(0.2, crossY - Y0, 0.15, M.frame); col.position.set(colX, (crossY + Y0) / 2, 0); mach.add(col);
+    // 의자: 작은 패드 + 크롬 기둥 (높이 조절)
+    const seat = box(0.36, 0.08, 0.36, M.pad); seat.position.set(-0.12, SEAT - 0.04, 0); mach.add(seat);
+    const post = cyl(0.03, SEAT - 0.16, M.chrome, 'y'); post.position.set(-0.12, (SEAT - 0.08 + 0.12) / 2, 0); mach.add(post);
+    tube(V(-0.12, 0.12), V(-0.12, 0.2), 0.07, M.frame, mach);
+    // 바닥 프레임: 의자 → 기둥 → 앞 (가운데 한 줄), 뒤·앞 가로 발
+    const fx = colX + 0.62;
+    tube(V(-0.12, 0.08), V(fx, 0.08), 0.09, M.frame, mach);
+    tube(V(-0.12, Y0, -0.3), V(-0.12, Y0, 0.3), T, M.frame, mach);
+    tube(V(fx, Y0, -0.5), V(fx, Y0, 0.5), T, M.frame, mach);
+    // V자 레버 회전점: 기둥 앞쪽 가운데 높이
+    Hc = V(colX + 0.13, 0.98, 0);
+    const hub = cyl(0.05, 0.16, M.frameEdge, 'x'); hub.position.copy(Hc); mach.add(hub);
+    tube(V(colX + 0.08, Hc.y), Hc, 0.08, M.frame, mach);
+    // 원판 보관 봉 (앞쪽 아래, 양옆으로)
+    tube(V(fx - 0.1, 0.08), V(fx - 0.1, 0.42), 0.07, M.frame, mach);
+    for (const s of [-1, 1]) {
+      const pin = cyl(0.026, 0.3, M.chrome, 'z'); pin.position.set(fx - 0.1, 0.34, 0.17 * s); mach.add(pin);
+      for (let i = 0; i < 2; i++) { const pl = cyl(i ? 0.19 : 0.225, 0.04, M.plate, 'z'); pl.position.set(fx - 0.1, 0.34, (0.1 + i * 0.045) * s); mach.add(pl); }
+    }
+    // V자 레버 시작 자세: 회전점에서 바깥·아래로, 끝은 연결봉 고리 바로 아래
+    for (const s of [-1, 1]) {
+      const Lk = linkAt(s, TH0);
+      const end = V(Hc.x + 0.12, 0.66, Lk.z + 0.04 * s);
+      e0[s] = end.clone().sub(Hc);
+      rodLen[s] = Lk.distanceTo(end);
+    }
   }
   function buildLevers() {
     for (const s of [-1, 1]) {
       const o = lev[s] = {};
-      o.k = [bar(0.06, M.frame), bar(0.06, M.frame), bar(0.055, M.frame), bar(0.045, M.frame)];
-      o.grip = rod(0.019, M.rubber); o.cap = rod(0.022, M.chrome);
-      o.hub = disc(0.065, 0.12, M.frameEdge); o.pin = disc(0.03, 0.16, M.chrome);
-      o.bracket = bar(0.05, M.frame); o.horn = rod(0.026, M.chrome);
+      o.plateR = bar(0.11, 0.03, M.frame);            // 뒤 끝 판 (손잡이 레버가 붙음)
+      o.arm = [rod(0.024, M.frame), rod(0.024, M.frame), rod(0.024, M.frame)];
+      o.grip = rod(0.027, M.rubber); o.collar = disc(0.03, 0.02, M.chrome); o.cap = rod(0.025, M.chrome);
+      o.plateF = bar(0.12, 0.03, M.frame);            // 앞 끝 물방울 판
+      o.boltF = [disc(0.035, 0.05, M.frameEdge), disc(0.025, 0.05, M.chrome)];
+      o.tie = rod(0.014, M.frameEdge); o.tieEnds = [rod(0.008, M.chrome), rod(0.008, M.chrome)];
+      o.yoke = bar(0.08, 0.06, M.frame); o.horn = rod(0.026, M.chrome);
       o.plates = [disc(0.225, 0.04, M.plate), disc(0.19, 0.04, M.plate)];
     }
   }
   function placeLever(s, th) {
     const o = lev[s]; if (!o) return;
-    const hub = L(s, th, 0, 0, FRONT), k1 = L(s, th, 0, OUT, FRONT), k2 = L(s, th, 0, OUT, 0), k3 = L(s, th, Lg, OUT, 0), g = grip(s, th);
-    placeBar(o.k[0], hub, k1); placeBar(o.k[1], k1, k2); placeBar(o.k[2], k2, k3); placeBar(o.k[3], k3, g);
     const f = frame(s, th);
-    placeRod(o.grip, g.clone().sub(f.u.clone().multiplyScalar(0.08)), g.clone().add(f.u.clone().multiplyScalar(0.08)));
-    placeRod(o.cap, g.clone().add(f.u.clone().multiplyScalar(0.08)), g.clone().add(f.u.clone().multiplyScalar(0.1)));
-    for (const d of [o.hub, o.pin]) { d.position.copy(hub); d.quaternion.setFromUnitVectors(V(0, 1, 0), f.w); }
-    const hb = plateAt(s, th, 0);
-    placeBar(o.bracket, k1, hb);
-    placeRod(o.horn, hb, plateAt(s, th, 0.26));
-    o.plates.forEach((pl, i) => { pl.position.copy(plateAt(s, th, 0.1 + i * 0.045)); pl.quaternion.setFromUnitVectors(V(0, 1, 0), f.w); });
+    // 뒤 끝 판 → 손잡이 레버 (원통 끝에서 아래로, 팔 바깥을 따라) → L자 꺾임
+    const pR = L(s, th, 0, 0, REAR - 0.02), pRb = L(s, th, 0.15, OUT, REAR - 0.02);
+    placeBar(o.plateR, pR, pRb, f.w);
+    const k1 = L(s, th, 0.32, OUT, 0.0), k2 = L(s, th, Lg + 0.07, OUT, 0), k3 = L(s, th, Lg + 0.07, OUT, 0.12);
+    placeRod(o.arm[0], pRb, k1); placeRod(o.arm[1], k1, k2); placeRod(o.arm[2], k2, k3);
+    placeRod(o.grip, L(s, th, Lg - 0.07, OUT, 0), L(s, th, Lg + 0.05, OUT, 0));
+    o.collar.position.copy(L(s, th, Lg - 0.1, OUT, 0)); o.collar.quaternion.setFromUnitVectors(V(0, 1, 0), f.u);
+    placeRod(o.cap, k3, L(s, th, Lg + 0.07, OUT, 0.14));
+    // 앞 끝 물방울 판 → 연결봉 → V자 레버
+    const pF = L(s, th, 0, 0, FRONT + 0.03), Lk = linkAt(s, th);
+    placeBar(o.plateF, pF, Lk.clone().add(f.v.clone().multiplyScalar(0.03)), f.w);
+    for (const d of o.boltF) { d.position.copy(pF); d.quaternion.setFromUnitVectors(V(0, 1, 0), f.w); }
+    const psi = solvePsi(s, th), E = yokeEnd(s, psi);
+    const dir = E.clone().sub(Lk).normalize();
+    placeRod(o.tieEnds[0], Lk, Lk.clone().add(dir.clone().multiplyScalar(0.07)));
+    placeRod(o.tie, Lk.clone().add(dir.clone().multiplyScalar(0.07)), E.clone().sub(dir.clone().multiplyScalar(0.07)));
+    placeRod(o.tieEnds[1], E.clone().sub(dir.clone().multiplyScalar(0.07)), E);
+    placeBar(o.yoke, Hc, E, V(1, 0, 0));
+    placeRod(o.horn, E, E.clone().add(V(0.32, 0, 0)));
+    o.plates.forEach((pl, i) => { pl.position.copy(E).add(V(0.14 + i * 0.045, 0, 0)); pl.quaternion.setFromUnitVectors(V(0, 1, 0), V(1, 0, 0)); });
+    o.E = E;
   }
 
-  // 앉은 자세: 상체 곧게, 허벅지는 벤치 끝에, 발은 바닥 (기둥 빔 양옆)
-  function poseBody(p) {
+  // 앉은 자세: 상체 곧게, 다리는 기둥 양옆으로 벌려 발은 바닥
+  function poseBody() {
     const { B, len } = human;
     resetBody(V(-0.12, SEAT + 0.085, 0));
     const sp = wpos(B.spine_01), Ls = wpos(B.neck_01).distanceTo(sp);
@@ -767,58 +799,47 @@ function lateralRaiseRig(ctx) {
     aim(B.neck_01, B.head, nk.clone().add(V(0.02, wpos(B.head).distanceTo(nk), 0)));
     for (const s of [-1, 1]) {
       const Tp = wpos(B[s < 0 ? 'thigh_l' : 'thigh_r']);
-      const K = Tp.clone().add(V(len.thigh * Math.cos(-0.12), len.thigh * Math.sin(-0.12), 0.07 * s));
+      const K = Tp.clone().add(V(len.thigh * Math.cos(-0.1) * 0.97, len.thigh * Math.sin(-0.1), 0.13 * s));
       const dy = K.y - len.ankleH;
-      const Af = dy < len.shin ? V(K.x + Math.min(0.12, Math.sqrt(len.shin * len.shin - dy * dy)), len.ankleH, K.z + 0.04 * s) : K.clone().add(V(0.05, -len.shin, 0));
-      leg(s, Af, V(1, 0.2, 0.25 * s).normalize());
+      const Af = V(K.x + Math.min(0.1, Math.sqrt(Math.max(0, len.shin * len.shin - dy * dy))), len.ankleH, K.z + 0.06 * s);
+      leg(s, Af, V(1, 0.2, 0.45 * s).normalize(), V(1, 0, 0.3 * s).normalize());
     }
   }
   function poseFull(p) {
     const th = TH0 + (TH1 - TH0) * p;
-    poseBody(p); applyFist();
-    for (const s of [-1, 1]) { const f = frame(s, th); arm(s, grip(s, th), f.w.clone().negate().add(V(0, -0.3, 0)).normalize()); }
+    poseBody(); applyFist();
+    // 주먹 가운데가 손잡이 레버를 감싸도록 손 목표를 살짝 바깥으로
+    for (const s of [-1, 1]) { const f = frame(s, th); arm(s, L(s, th, Lg, OUT + 0.04, 0), f.w.clone().negate().add(V(0, -0.3, 0)).normalize()); }
   }
 
-  // 겹침 검사 (동작 전 구간) — 겹치면 개발자 콘솔에 알림
-  function segDist(p1, p2, q1, q2) {
-    const d1 = p2.clone().sub(p1), d2 = q2.clone().sub(q1), r = p1.clone().sub(q1);
-    const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r), c = d1.dot(r), b = d1.dot(d2), den = a * e - b * b;
-    if (a < 1e-9) { const t0 = Math.min(1, Math.max(0, f / e)); return p1.distanceTo(q1.clone().add(d2.multiplyScalar(t0))); }
-    let s1 = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
-    let t = (b * s1 + f) / e; if (t < 0) { t = 0; s1 = Math.min(1, Math.max(0, -c / a)); } else if (t > 1) { t = 1; s1 = Math.min(1, Math.max(0, (b - c) / a)); }
-    return p1.clone().add(d1.multiplyScalar(s1)).distanceTo(q1.clone().add(d2.multiplyScalar(t)));
-  }
   function checkOverlap() {
-    const { B } = human, r = { leverBody: 9, leverArm: 9, leverHead: 9, platesBody: 9, platesEach: 9, platesFrame: 9, platesFloor: 9, feetFrame: 9, knees: 9 };
+    const { B } = human, r = { leverBody: 9, leverArm: 9, leverHead: 9, axleHead: 9, tieArm: 9, platesBody: 9, legsColumn: 9, legsPlates: 9, yokeKnees: 9 };
+    const colSeg = [V(colX, Y0), V(colX, crossY)];
     for (const p of [0, 0.25, 0.5, 0.75, 1]) {
       const th = TH0 + (TH1 - TH0) * p;
-      poseFull(p);
-      const pel = wpos(B.pelvis), s3 = wpos(B.spine_03), nk = wpos(B.neck_01), hd = wpos(B.head);
-      const ring = {};
+      poseFull(p); this.poseMachine(p);
+      const pel = wpos(B.pelvis), s3 = wpos(B.spine_03), nk = wpos(B.neck_01), hd = wpos(B.head).add(V(0, 0.06, 0));
       for (const s of [-1, 1]) {
         const x = s < 0 ? '_l' : '_r';
-        const segs = [[L(s, th, 0, 0, FRONT), L(s, th, 0, OUT, FRONT)], [L(s, th, 0, OUT, FRONT), L(s, th, 0, OUT, 0)], [L(s, th, 0, OUT, 0), L(s, th, Lg, OUT, 0)]];
         const sh = wpos(B['upperarm' + x]), el = wpos(B['lowerarm' + x]), wr = wpos(B['hand' + x]);
+        const segs = [[L(s, th, 0.15, OUT, REAR - 0.02), L(s, th, 0.32, OUT, 0)], [L(s, th, 0.32, OUT, 0), L(s, th, Lg - 0.1, OUT, 0)]];
         for (const [a, b] of segs) {
-          for (const [c, d] of supports) if (Math.min(a.distanceTo(d), b.distanceTo(d)) > 0.1) r.leverFrame = Math.min(r.leverFrame ?? 9, segDist(a, b, c, d) - 0.03 - 0.035);
-          r.leverBody = Math.min(r.leverBody, segDist(a, b, pel, s3) - 0.03 - 0.17);
-          r.leverArm = Math.min(r.leverArm, segDist(a, b, sh, el) - 0.03 - 0.055, segDist(a, b, el, wr) - 0.03 - 0.045);
-          r.leverHead = Math.min(r.leverHead, segDist(a, b, nk, hd) - 0.03 - 0.12);
+          r.leverBody = Math.min(r.leverBody, segDistG(a, b, pel, s3) - 0.024 - 0.17);
+          r.leverArm = Math.min(r.leverArm, segDistG(a, b, sh, el) - 0.024 - 0.05);
+          r.leverHead = Math.min(r.leverHead, segDistG(a, b, nk, hd) - 0.024 - 0.12);
         }
-        const f = frame(s, th), pc = plateAt(s, th, 0.1); ring[s] = [];
-        for (let i = 0; i < 24; i++) {
-          const t = i / 24 * Math.PI * 2, pt = pc.clone().add(f.u.clone().multiplyScalar(Math.cos(t) * 0.225)).add(f.v.clone().multiplyScalar(Math.sin(t) * 0.225));
-          ring[s].push(pt);
-          r.platesBody = Math.min(r.platesBody, segDist(pt, pt, pel, s3) - 0.17, segDist(pt, pt, s3, nk) - 0.15, pt.distanceTo(hd) - 0.13, segDist(pt, pt, sh, el) - 0.06, segDist(pt, pt, el, wr) - 0.05);
-          for (const zz of [-0.16, 0.16]) r.platesFrame = Math.min(r.platesFrame, segDist(pt, pt, V(towerX, Y0, zz), V(towerX, 2, zz)) - T / 2);
-          for (const [a, b] of supports) r.platesFrame = Math.min(r.platesFrame, segDist(pt, pt, a, b) - 0.035);
-          r.platesFloor = Math.min(r.platesFloor, pt.y);
+        r.axleHead = Math.min(r.axleHead, segDistG(L(s, th, 0, 0, REAR), L(s, th, 0, 0, FRONT), hd, hd) - 0.07 - 0.12, segDistG(L(s, th, 0, 0, REAR), L(s, th, 0, 0, FRONT), sh, sh) - 0.07 - 0.06);
+        const E = lev[s].E, Lk = linkAt(s, th);
+        r.tieArm = Math.min(r.tieArm, segDistG(Lk, E, sh, el) - 0.05, segDistG(Lk, E, el, wr) - 0.05);
+        const th1 = wpos(B['thigh' + x]), kn = wpos(B['calf' + x]), an = wpos(B['foot' + x]);
+        r.legsColumn = Math.min(r.legsColumn, segDistG(th1, kn, colSeg[0], colSeg[1]) - 0.075 - 0.08, segDistG(kn, an, colSeg[0], colSeg[1]) - 0.06 - 0.08);
+        for (let i = 0; i < 16; i++) {
+          const t = i / 16 * Math.PI * 2, pt = E.clone().add(V(0.14, Math.cos(t) * 0.225, Math.sin(t) * 0.225));
+          r.platesBody = Math.min(r.platesBody, segDistG(pt, pt, sh, el) - 0.06, segDistG(pt, pt, el, wr) - 0.05);
+          r.legsPlates = Math.min(r.legsPlates, segDistG(pt, pt, th1, kn) - 0.08, segDistG(pt, pt, kn, an) - 0.06);
         }
-        const an = wpos(B['foot' + x]), kn = wpos(B['calf' + x]);
-        r.feetFrame = Math.min(r.feetFrame, towerX - 0.05 - (an.x + 0.2), segDist(an, kn, V(0.02, Y0), V(towerX, Y0)) - 0.06 - T / 2);
-        r.knees = Math.min(r.knees, segDist(kn, kn, V(towerX, Y0, 0.16 * s), V(towerX, 2, 0.16 * s)) - 0.06 - T / 2);
+        r.yokeKnees = Math.min(r.yokeKnees, segDistG(Hc, E, kn, an) - 0.04 - 0.06, segDistG(Hc, E, th1, kn) - 0.04 - 0.08);
       }
-      for (const a of ring[-1]) for (const b of ring[1]) r.platesEach = Math.min(r.platesEach, a.distanceTo(b) - 0.045);
     }
     for (const k in r) r[k] = +r[k].toFixed(3);
     human.latCheck = r;
@@ -827,24 +848,22 @@ function lateralRaiseRig(ctx) {
 
   return {
     muscles: { dside: 1, dfront: 0.5, traps: 0.5, drear: 0.4 },
-    target: V(0.0, 1.0, 0),
-    logoAt: V(-0.55, 0, 0.75),
-    // 사람이 기구를 마주 보므로 대각선은 뒤쪽 대각선 (앞에서는 원판이 얼굴을 가림)
-    views: { front: V(3.3, 1.45, 0.5), side: V(0.05, 1.25, 3.5), diag: V(-2.3, 1.65, 2.5), back: V(-3.1, 1.6, 0.9) },
+    target: V(0.05, 1.0, 0),
+    logoAt: V(-0.6, 0, 0.75),
+    views: { front: V(3.3, 1.5, 0.6), side: V(0.1, 1.3, 3.6), diag: V(-2.3, 1.7, 2.5), back: V(-3.1, 1.6, 0.9) },
     fit() {
       const { B, len } = human;
-      poseBody(0);
+      poseBody();
       for (const s of [-1, 1]) {
         S[s] = wpos(B[s < 0 ? 'upperarm_l' : 'upperarm_r']);
         Raise[s] = V(Math.sin(SCAP), 0, Math.cos(SCAP) * s).normalize();
         A[s] = Raise[s].clone().cross(Dn).normalize(); if (A[s].x < 0) A[s].negate();
       }
       Lg = (len.upper + len.fore + len.palm) * 0.95;
-      kneeFrontX = Math.max(wpos(B.calf_l).x, wpos(B.calf_r).x, wpos(B.ball_l).x, wpos(B.ball_r).x);
       buildFrame(); buildLevers();
-      const pts = []; for (let i = 0; i <= 40; i++) pts.push(grip(1, TH0 + (TH1 - TH0) * i / 40).add(V(-0.06, 0, 0)));
+      const pts = []; for (let i = 0; i <= 40; i++) pts.push(grip(1, TH0 + (TH1 - TH0) * i / 40).add(V(-0.08, 0, 0)));
       setPath(pts);
-      checkOverlap();
+      checkOverlap.call(this);
     },
     poseMachine(p) { if (!lev[1]) return; const th = TH0 + (TH1 - TH0) * p; for (const s of [-1, 1]) placeLever(s, th); },
     poseHuman: (p) => poseFull(p)
