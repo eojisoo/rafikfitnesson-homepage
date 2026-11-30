@@ -2462,7 +2462,18 @@ function beltSquatRig(ctx) {
   // p = 0: 선 자세 → p = 1: 깊은 스쿼트 (무릎 안쪽 약 75°), 상체는 비교적 세움
   const kneeIn = (p) => lerp(172, 75, p) * D2R, shinFw = (p) => lerp(3, 36, p) * D2R, lean = (p) => lerp(8, 24, p) * D2R;
   const P = V(1.5, 0.46, 0);                                          // 레버 축
-  let L = 1.4, C = 0.2, G = {}, UX = 0.5, lever = null, belt = null, beltOff = V(0, 0, 0), ringOff = V(0, 0, 0), chain = null, straps = [], RZ = 0.12, beltRx = 0.15, beltRz = 0.17;
+  let L = 1.4, C = 0.2, G = {}, UX = 0.5, lever = null, chain = null, straps = [], dRings = [], ring = null, tRest = 0;
+  // 벨트: 엉덩이 둘레의 몸 정점(위·아래 두 줄)을 골라 두고, 매 장면 그 정점 위치를 따라 띠를 만듦 → 몸에 딱 붙어 튀지 않음
+  const NB = 60, NR = 6; let bm = null, cand = [], restY = [], rowY = [], cOff = V(0, 0, 0), beltGeo = null, beltMesh = null, quadOrder = [];
+  const vtmp = new THREE.Vector3(), angJ = (j) => -Math.PI + (j + 0.5) / NB * 2 * Math.PI;
+  const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  // 준비 동작 (p < 0): -1 → -0.6 벨트 차기, -0.6 → -0.3 앉아서 체인 걸기, -0.3 → 0 일어서서 레버 들기
+  function stage(p) {
+    if (p >= 0) return { q: p, wrap: 1, clip: 1, mode: 'main', k: 0 };
+    if (p < -0.6) return { q: 0, wrap: sm((p + 1) / 0.4), clip: 0, mode: 'wrap', k: (p + 1) / 0.4 };
+    if (p < -0.3) { const k = (p + 0.6) / 0.3; return { q: sm(k / 0.55), wrap: 1, clip: sm((k - 0.55) / 0.45), mode: 'clip', k }; }
+    const k = (p + 0.3) / 0.3; return { q: 1 - sm(k), wrap: 1, clip: 1, mode: 'stand', k };
+  }
   const ankle = (s) => V(0.0, human.len.ankleH + PLAT, FZ * s);
   function body(p) {
     const { B, len } = human;
@@ -2481,7 +2492,38 @@ function beltSquatRig(ctx) {
       legFlat(s, ankle(s), toe.clone().add(V(0, 0.15, 0)).normalize(), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -TOE * s));   // 무릎은 발끝 방향
     }
   }
-  function poseFull(p) { body(p); applyFist(); for (const s of [-1, 1]) arm(s, G[s], V(-0.2, -1, 0.6 * s).normalize()); }
+  // 벨트 띠 정점 갱신 → 앞 고리 R, 양옆 D링 위치 반환
+  function beltUpdate() {
+    const { B } = human; bm.skeleton.update(); bm.updateMatrixWorld(true);
+    const c = wpos(B.pelvis).add(cOff), pos = beltGeo.attributes.position;
+    // 각 칸: 정해진 방향(각도)으로, 그 근처 몸 정점들 중 가장 바깥까지의 거리 + 두께 → 띠가 항상 몸 바깥을 감쌈
+    for (let r = 0; r < NR; r++) for (let j = 0; j < NB; j++) {
+      let rm = 0, ys = 0; const cs = cand[r][j];
+      for (const i of cs) { bm.getVertexPosition(i, vtmp); vtmp.applyMatrix4(bm.matrixWorld); const a = Math.atan2(vtmp.z - c.z, vtmp.x - c.x), da = Math.cos(a - angJ(j)); rm = Math.max(rm, Math.hypot(vtmp.x - c.x, vtmp.z - c.z) * Math.max(0.9, da)); ys += vtmp.y; }
+      const y = rowY[r] + (cs.length ? ys / cs.length - restY[r][j] : 0), a = angJ(j), k = r * (NB + 1) + j;
+      pos.setXYZ(k, c.x + Math.cos(a) * (rm + 0.016), y, c.z + Math.sin(a) * (rm + 0.016));
+      if (j === 0) pos.setXYZ(r * (NB + 1) + NB, pos.getX(k), pos.getY(k), pos.getZ(k));
+    }
+    pos.needsUpdate = true; beltGeo.computeVertexNormals(); beltGeo.computeBoundingSphere();
+    const mid = (j) => { const jj = ((j % NB) + NB) % NB, a = Math.floor(NR / 2) * (NB + 1) + jj, b = (Math.floor(NR / 2) - 1) * (NB + 1) + jj; return V(pos.getX(a), pos.getY(a), pos.getZ(a)).add(V(pos.getX(b), pos.getY(b), pos.getZ(b))).multiplyScalar(0.5); };
+    const outAt = (j) => { const m = mid(j); return m.clone().add(V(m.x - c.x, 0, m.z - c.z).normalize().multiplyScalar(0.012)); };
+    const front = outAt(NB / 2), dj = Math.round(NB * 0.1);
+    return { c, R: front.clone().add(V(0.05, -0.09, 0)), D: { [-1]: outAt(NB / 2 - dj), 1: outAt(NB / 2 + dj) }, at: (ang) => { const f = (ang + Math.PI) / (2 * Math.PI) * NB - 0.5, j = Math.floor(f), t = f - j; return outAt(j).lerp(outAt(j + 1), t); } };
+  }
+  function poseFull(p) {
+    const st = stage(p); body(st.q); applyFist();
+    if (st.mode === 'main') { for (const s of [-1, 1]) arm(s, G[s], V(-0.2, -1, 0.6 * s).normalize()); return st; }
+    const bt = beltUpdate(), pole = (s) => V(-0.5, -0.7, 0.8 * s).normalize();
+    for (const s of [-1, 1]) {
+      let T;
+      if (st.mode === 'wrap') { const ang = s * Math.max(0.2, Math.PI * (1 - st.wrap) * 0.6 + 0.2); T = bt.at(ang).add(V(0.03, 0, 0.03 * s)).lerp(bt.R.clone().add(V(0.02, 0.02, 0.07 * s)), sm((st.k - 0.75) / 0.25)); }
+      else if (st.mode === 'clip') { const E = leverAt(tRest), lo = E.clone().add(V(0.02, 0.03, 0.07 * s)), fr = bt.R.clone().add(V(0.02, 0.02, 0.07 * s)); T = st.k < 0.55 ? fr.clone().lerp(lo, sm(st.k / 0.45)) : lo.clone().lerp(fr, st.clip); }
+      else T = bt.R.clone().add(V(0.02, 0.02, 0.07 * s)).lerp(G[s], sm(st.k * 1.3));
+      arm(s, T, st.mode === 'stand' ? pole(s).lerp(V(-0.2, -1, 0.6 * s), sm(st.k)).normalize() : pole(s));
+    }
+    return st;
+  }
+  const leverAt = (t) => V(P.x - L * Math.cos(t), P.y + L * Math.sin(t), 0);
   // 벨트 고리 R에서 체인 길이 C만큼 아래, 레버 원 위의 점
   function leverEnd(R) {
     const at = (t) => V(P.x - L * Math.cos(t), P.y + L * Math.sin(t), 0);
@@ -2495,30 +2537,50 @@ function beltSquatRig(ctx) {
     views: { side: V(0.4, 1.3, 4.7), front: V(3.6, 1.8, 2.2), diag: V(-2.6, 1.9, 3.1), back: V(-3.9, 1.6, 0.6) },
     fit() {
       const { B, len } = human;
-      // ---- 벨트: 엉덩이 둘레를 몸 표면으로 재서 타원 띠로 ----
-      body(0);
-      const meshes = []; human.root.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); meshes.push(o); } }); human.root.updateMatrixWorld(true);
-      const ray = new THREE.Raycaster();
-      const pel = wpos(B.pelvis), by = pel.y + 0.0;
-      const hit = (from, dir) => { ray.set(from, dir); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.point : null; };
-      const fr = hit(V(pel.x + 1, by, 0), V(-1, 0, 0)), bk = hit(V(pel.x - 1, by, 0), V(1, 0, 0)), sd = hit(V(pel.x, by, 1), V(0, 0, -1));
-      const fx = fr ? fr.x : pel.x + 0.12, bx = bk ? bk.x : pel.x - 0.14, sz = sd ? sd.z : 0.17;
-      beltRx = (fx - bx) / 2 + 0.014; beltRz = sz + 0.014;
-      beltOff = V((fx + bx) / 2 - pel.x, by - pel.y, 0);
-      belt = new THREE.Group(); scene.add(belt);
-      const bandGeo = new THREE.CylinderGeometry(1, 1, 0.11, 48, 1, true); const band = new THREE.Mesh(bandGeo, new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.8, side: THREE.DoubleSide })); band.scale.set(beltRx, 1, beltRz); band.castShadow = true; belt.add(band);
-      for (const yy of [-0.055, 0.055]) { const edge = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 6, 48), M.rubber); edge.rotation.x = Math.PI / 2; edge.scale.set(beltRx, beltRz, 1); edge.position.y = yy; belt.add(edge); }
-      const logoB = box(0.004, 0.05, 0.09, org); logoB.position.set(-beltRx - 0.002, 0, 0); belt.add(logoB);
-      // 앞쪽 양옆 고리 → 가운데 고리
-      RZ = beltRz * 0.55; ringOff = V(beltRx + 0.06, -0.1, 0);
-      for (const s of [-1, 1]) { const dr = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 16), steel); dr.position.set(beltRx * Math.sqrt(1 - 0.55 * 0.55), -0.02, RZ * s); belt.add(dr); }
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 8, 20), steel); ring.position.copy(ringOff); belt.add(ring);
+      // ---- 벨트: 엉덩이 둘레의 몸 정점을 골라 둠 ----
+      body(0); human.root.updateMatrixWorld(true);
+      const pel = wpos(B.pelvis), by = pel.y + 0.01;
+      const okBone = /^(pelvis|thigh_l|thigh_r|spine_01)$/; let ids = [];
+      human.root.traverse((o) => {
+        if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return;
+        const bi = o.skeleton.bones.map((bn) => okBone.test(bn.name)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, list = [];
+        for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bi[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (w > 0.9) list.push(i); }
+        if (list.length > ids.length) { ids = list; bm = o; }
+      });
+      bm.skeleton.update();
+      const wp = ids.map((i) => { bm.getVertexPosition(i, vtmp); return vtmp.clone().applyMatrix4(bm.matrixWorld); });
+      // 띠 가운데: 그 높이 정점들의 앞뒤 가운데
+      { let mn = 9, mx = -9; for (const v of wp) if (Math.abs(v.y - by) < 0.02 && Math.abs(v.z) < 0.05) { mn = Math.min(mn, v.x); mx = Math.max(mx, v.x); } cOff = V(mn < mx ? (mn + mx) / 2 - pel.x : 0, 0, 0); }
+      const cx = pel.x + cOff.x;
+      cand = []; restY = []; rowY = [];
+      for (let r = 0; r < NR; r++) {
+        const yRow = by + 0.055 - 0.11 * r / (NR - 1), cr = [], ry = [];
+        for (let j = 0; j < NB; j++) {
+          const list = [];
+          wp.forEach((v, n) => { if (Math.abs(v.y - yRow) > 0.03) return; const a = Math.atan2(v.z, v.x - cx); let d = Math.abs(a - angJ(j)); d = Math.min(d, 2 * Math.PI - d); if (d > 1.6 * Math.PI / NB) return; list.push([Math.hypot(v.x - cx, v.z), n]); });
+          list.sort((x, y) => y[0] - x[0]); const top = list.slice(0, 4);
+          cr.push(top.map((t) => ids[t[1]])); ry.push(top.length ? top.reduce((s2, t) => s2 + wp[t[1]].y, 0) / top.length : yRow);
+        }
+        // 빈 칸은 이웃 칸으로 채움
+        for (let k = 0; k < NB; k++) for (let j = 0; j < NB; j++) if (!cr[j].length) { const nb = cr[(j + 1) % NB].length ? (j + 1) % NB : (j + NB - 1) % NB; if (cr[nb].length) { cr[j] = cr[nb]; ry[j] = ry[nb]; } }
+        cand.push(cr); restY.push(ry); rowY.push(yRow);
+      }
+      beltGeo = new THREE.BufferGeometry(); beltGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(NR * (NB + 1) * 3), 3));
+      // 띠 사각형을 등 가운데에서 앞쪽으로 펼쳐지는 순서로 (벨트 차는 장면에서 앞으로 감기게)
+      const quads = []; for (let j = 0; j < NB; j++) { const ac = -Math.PI + (j + 1) / NB * 2 * Math.PI; quads.push([Math.PI - Math.abs(ac), j]); }
+      quads.sort((x, y) => x[0] - y[0]); const idx = [];
+      for (const [, j] of quads) for (let r = 0; r < NR - 1; r++) { const a = r * (NB + 1) + j, b = a + 1, c2 = a + NB + 1, d = c2 + 1; idx.push(a, c2, b, b, c2, d); }
+      beltGeo.setIndex(idx);
+      beltMesh = new THREE.Mesh(beltGeo, new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.8, side: THREE.DoubleSide })); beltMesh.castShadow = true; beltMesh.frustumCulled = false; scene.add(beltMesh);
+      for (const s of [-1, 1]) { const dr = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 6, 16), steel); scene.add(dr); dRings.push([dr, s]); }
+      ring = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 8, 20), steel); scene.add(ring);
       const cm = new THREE.MeshStandardMaterial({ color: 0xbfc3c5, roughness: 0.3, metalness: 0.8 });
-      for (const s of [-1, 1]) { const st = mkPlaceRod(scene, 0.006, M.rubber); straps.push([st, s]); }
+      for (const s of [-1, 1]) { const st = mkPlaceRod(scene, 0.007, M.rubber); straps.push([st, s]); }
       chain = mkPlaceRod(scene, 0.007, cm);
       // ---- 레버 길이: 선 자세에서 체인이 거의 수직이 되게 ----
-      const R0 = pel.clone().add(beltOff).add(ringOff);
-      L = Math.hypot(P.x - R0.x, P.y - (R0.y - C)) ;
+      const R0 = beltUpdate().R;
+      L = Math.hypot(P.x - R0.x, P.y - (R0.y - C));
+      body(1); tRest = leverEnd(beltUpdate().R).t - 0.02;                 // 받침에 놓인 레버 각도 (가장 깊이 앉은 자세보다 조금 아래)
       // ---- 손잡이 위치: 선 자세·앉은 자세 모두 손이 닿는 가운데 가로 손잡이 ----
       const armL = len.upper + len.fore + len.palm * 0.5, Ss = [0, 0.5, 1].map((p) => { body(p); return wpos(B.upperarm_r); });
       const gy = (Ss[0].y + Ss[2].y) / 2 - 0.12, gz = 0.3;
@@ -2559,7 +2621,8 @@ function beltSquatRig(ctx) {
       for (const s of [-1, 1]) { const br = box(0.12, P.y + 0.02, 0.04, blk); br.position.set(P.x, (P.y + 0.07) / 2, 0.1 * s); mach.add(br); }
       const ax = cyl(0.03, 0.26, steel, 'z'); ax.position.copy(P); mach.add(ax);
       // 레버가 쉬는 받침
-      const rest = box(0.08, 0.05, 0.12, M.rubber); rest.position.set(UX + 0.12, 0.3, 0); mach.add(rest); tube(V(UX + 0.12, 0.07), V(UX + 0.12, 0.28), 0.06, blk, mach);
+      { const xr = UX + 0.12, d = (P.x - xr) / Math.cos(tRest), yr = P.y + d * Math.sin(tRest) - 0.045 - 0.025;
+        const rest = box(0.08, 0.05, 0.12, M.rubber); rest.position.set(xr, yr, 0); mach.add(rest); tube(V(xr, 0.07), V(xr, yr - 0.025), 0.06, blk, mach); }
       // ---- 레버 (축 기준, -x 방향으로 뻗음) ----
       lever = new THREE.Group(); lever.position.copy(P); mach.add(lever);
       tube(V(0, 0, 0), V(-L + 0.2, 0, 0), 0.09, blk, lever);
@@ -2578,7 +2641,7 @@ function beltSquatRig(ctx) {
       for (const p of [0, 0.25, 0.5, 0.75, 1]) {
         poseFull(p); syncMach(p);
         const T = wpos(B.thigh_r), K = wpos(B.calf_r), A = wpos(B.foot_r); r.kneeDeg = +(T.clone().sub(K).angleTo(A.clone().sub(K)) * 180 / Math.PI).toFixed(1);
-        const R = belt.localToWorld(ringOff.clone()), { E } = leverEnd(R);
+        const R = beltUpdate().R, { E } = leverEnd(R);
         for (const x of ['_l', '_r']) { const k = wpos(B['calf' + x]), a = wpos(B['foot' + x]), t = wpos(B['thigh' + x]); r.chainKnee = Math.min(r.chainKnee, segDistG(R, E, t, k) - 0.08); r.leverShin = Math.min(r.leverShin, segDistG(E, P, k, a) - 0.1); }
         if (p === 0) y0 = R.y; else r.beltDrop = +(y0 - R.y).toFixed(3);
       }
@@ -2591,15 +2654,24 @@ function beltSquatRig(ctx) {
     poseHuman: (p) => { poseFull(p); syncMach(p); }
   };
   function syncMach(p) {
-      if (!lever) return;
-      const { B } = human;
-      const pel = wpos(B.pelvis);
-      // 앉을수록 골반이 앞으로 말려 벨트 앞쪽이 올라감 (허벅지에 묻히지 않게)
-      const tl = lerp(0, 22, p) * D2R; belt.position.copy(pel).add(beltOff); belt.rotation.z = tl;
-      const R = belt.localToWorld(ringOff.clone()), { t, E } = leverEnd(R);
-      lever.rotation.z = -t;
-      placeRodBetween(chain, R, E);
-      for (const [st, s] of straps) placeRodBetween(st, belt.localToWorld(V(beltRx * Math.sqrt(1 - 0.55 * 0.55), -0.02, RZ * s)), R);
+    if (!lever) return;
+    const st = stage(p), bt = beltUpdate();
+    beltGeo.setDrawRange(0, 6 * (NR - 1) * Math.round(NB * st.wrap));
+    // 레버: 체인을 걸기 전에는 받침 위, 건 뒤에는 벨트를 따라감 (받침 아래로는 안 내려감)
+    let t = tRest;
+    if (st.clip >= 1 && st.mode !== 'clip') t = Math.max(tRest, leverEnd(bt.R).t);
+    lever.rotation.z = -t;
+    const E = leverAt(t);
+    const show = st.wrap > 0.98;
+    for (const [dr, s] of dRings) { dr.visible = show; dr.position.copy(bt.D[s]); dr.lookAt(bt.c.clone().setY(dr.position.y)); }
+    ring.visible = show; ring.position.copy(bt.R); ring.rotation.set(0, Math.PI / 2, 0);
+    for (const [stp, s] of straps) { stp.visible = show; placeRodBetween(stp, bt.D[s], bt.R); }
+    // 체인: 걸기 전에는 레버 끝에 늘어져 있다가, 손이 들어 올려 벨트 앞 고리에 걺
+    let ce;
+    if (st.mode === 'wrap' || (st.mode === 'clip' && st.k < 0.55)) ce = E.clone().add(V(0.02, -0.14, 0));
+    else if (st.mode === 'clip') ce = E.clone().add(V(0.02, -0.14, 0)).lerp(bt.R, st.clip);
+    else ce = bt.R;
+    placeRodBetween(chain, E, ce);
   }
 }
 

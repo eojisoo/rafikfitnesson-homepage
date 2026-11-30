@@ -443,10 +443,11 @@ var EXERCISES=[
   motion:'beltsquat',
   steps:[
    {t:'원판 끼우기',d:'레버 뒤쪽 원판 봉에 원판을 끼워요. 처음엔 가볍게 시작해요.',ph:0},
-   {t:'벨트 차고 연결',d:'벨트를 골반 위(엉덩이 둘레)에 단단히 차고 발판에 올라서서, 벨트 앞 고리를 다리 사이 레버 끝 체인에 걸어요.',ph:0},
-   {t:'선 자세 잡기',d:'발은 어깨보다 조금 넓게, 발끝은 살짝 바깥으로. 앞 가운데 손잡이를 가볍게 잡고 일어나 레버를 받침에서 들어요.',ph:0},
-   {t:'앉기 (2초)',d:'숨을 들이마시며 엉덩이를 뒤·아래로 보내 허벅지가 바닥과 평행보다 조금 더 내려갈 때까지 앉아요. 무릎은 발끝 방향으로.',ph:1},
-   {t:'일어서기 (1초)',d:'숨을 내쉬며 발바닥 전체로 발판을 밀어 일어나요. 끝에서 엉덩이를 조여요.',ph:3}
+   {t:'벨트 차기',d:'발판에 올라서서 벨트를 골반 위(엉덩이 둘레)에 대고 뒤에서 앞으로 감아 단단히 채워요. 고리 두 개가 앞으로 오게 해요.',ph:0},
+   {t:'앉아서 체인 걸기',d:'레버 끝에 늘어진 체인을 잡고 앉은 채로 들어 올려 벨트 앞 고리에 걸어요.',ph:1},
+   {t:'일어서서 레버 들기',d:'가운데 손잡이를 잡고 일어나면 레버가 받침에서 떠요. 발은 어깨보다 조금 넓게, 발끝은 살짝 바깥으로.',ph:2},
+   {t:'앉기 (2초)',d:'숨을 들이마시며 엉덩이를 뒤·아래로 보내 허벅지가 바닥과 평행보다 조금 더 내려갈 때까지 앉아요. 무릎은 발끝 방향으로.',ph:4},
+   {t:'일어서기 (1초)',d:'숨을 내쉬며 발바닥 전체로 발판을 밀어 일어나요. 끝에서 엉덩이를 조여요.',ph:6}
   ],
   mistakes:[
    {b:'손잡이를 당겨서 일어나요',d:'손은 균형만, 다리로 밀어 일어나기'},
@@ -602,6 +603,9 @@ function motion3d(factory,phases){return{
  }}
 var MOTIONS={
  beltsquat:motion3d('createBeltSquat',[
+   {name:'벨트 차기',cue:'골반에 감기',dur:2.4,from:-1,to:-.6,breath:'in',once:true},
+   {name:'앉아서 체인 걸기',cue:'레버 끝 → 벨트 고리',dur:2.6,from:-.6,to:-.3,breath:'in',once:true},
+   {name:'일어서서 레버 들기',cue:'숨 내쉬기',dur:1.6,from:-.3,to:0,breath:'out',once:true},
    {name:'선 자세',cue:'숨 들이마시기',dur:.6,from:0,to:0,breath:'in'},
    {name:'앉기',cue:'숨 들이마시기',dur:2,from:0,to:1,breath:'in'},
    {name:'바닥에서 버티기',cue:'잠깐 멈춤',dur:.3,from:1,to:1,breath:'in'},
@@ -773,17 +777,17 @@ var MOTIONS={
  grid.addEventListener('click',function(e){var b=e.target.closest('.ex');if(!b)return;var x=EXERCISES.find(function(y){return y.id===b.dataset.id});if(!x.motion){toast(x.name+' 모션은 준비 중이에요');return}location.hash=x.id});
 
  /* ---------- 플레이어 ---------- */
- var M=null,G=null,total=0,time=0,speed=1,playing=!reduce,last=0,raf=0,rep=1,curPh=-1,steps=[];
+ var M=null,G=null,introDur=0,nIntro=0,total=0,time=0,speed=1,playing=!reduce,last=0,raf=0,rep=1,curPh=-1,steps=[];
  function phaseAt(t){var acc=0;for(var i=0;i<M.phases.length;i++){var ph=M.phases[i];if(t<acc+ph.dur||i===M.phases.length-1)return{i:i,k:Math.min(1,(t-acc)/ph.dur),start:acc};acc+=ph.dur}}
  function render(){
   var a=phaseAt(time),ph=M.phases[a.i],p=ph.from+(ph.to-ph.from)*ease(a.k);
-  M.draw(G,p,a.i);
+  M.draw(G,p,a.i-nIntro);
   $('scrub').value=Math.round(time/total*1000);
   if(a.i!==curPh){curPh=a.i;$('phNo').textContent=a.i+1;$('phName').textContent=ph.name;$('cueText').textContent=ph.cue;$('cue').classList.toggle('out',ph.breath==='out');
    [].forEach.call(document.querySelectorAll('#phases button'),function(b,i){b.classList.toggle('on',i===a.i)});
    steps.forEach(function(li){li.classList.toggle('on',+li.dataset.ph===a.i)})}
  }
- function loop(ts){if(!last)last=ts;var dt=Math.min(.1,(ts-last)/1000);last=ts;time+=dt*speed;if(time>=total){time-=total;rep++;$('rep').textContent='REP '+rep}render();raf=requestAnimationFrame(loop)}
+ function loop(ts){if(!last)last=ts;var dt=Math.min(.1,(ts-last)/1000);last=ts;time+=dt*speed;if(time>=total){time=introDur+(time-total);rep++;$('rep').textContent='REP '+rep}render();raf=requestAnimationFrame(loop)}
  function setPlay(on){playing=on;cancelAnimationFrame(raf);last=0;if(on)raf=requestAnimationFrame(loop);
   $('play').setAttribute('aria-label',on?'일시정지':'재생');
   $('playIcon').innerHTML=on?'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>':'<path d="M7 4.5v15l13-7.5z"/>'}
@@ -808,7 +812,7 @@ var MOTIONS={
   svg.style.display=is3d?'none':'';$('scene3d').hidden=!is3d;$('views').hidden=!is3d;$('dragHint').hidden=!is3d;$('viewLabel').hidden=is3d;
   if(is3d){$('load3d').hidden=false;$('load3d').textContent='3D 불러오는 중…';[].forEach.call(document.querySelectorAll('#views button'),function(b){b.classList.toggle('on',b.dataset.v==='diag')})}
   svg.innerHTML='';G=M.build(svg);
-  total=M.phases.reduce(function(s,p){return s+p.dur},0);time=0;rep=1;curPh=-1;$('rep').textContent='REP 1';
+  total=M.phases.reduce(function(s,p){return s+p.dur},0);introDur=0;nIntro=0;while(nIntro<M.phases.length&&M.phases[nIntro].once){introDur+=M.phases[nIntro].dur;nIntro++}time=0;rep=1;curPh=-1;$('rep').textContent='REP 1';
   $('phases').innerHTML=M.phases.map(function(p,i){return '<button type="button">'+(i+1)+'. '+p.name+'</button>'}).join('');
   [].forEach.call(document.querySelectorAll('#phases button'),function(b,i){b.addEventListener('click',function(){setPlay(false);jump(i)})});
   steps=[].slice.call(document.querySelectorAll('#dSteps li'));
