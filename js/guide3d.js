@@ -340,12 +340,18 @@ function createStage(container, makeRig) {
       const handC = {}, footC = {};
       for (const x of ['_l', '_r']) {
         const h = wpos(B['hand' + x]); handC[x] = h.clone().add(wpos(B['middle_01' + x]).sub(h).normalize().multiplyScalar(0.05));
-        const a = wpos(B['foot' + x]), t = wpos(B['ball' + x]); footC[x] = a.clone().lerp(t, 0.45).setY(0.058);
+        // 발: 뒤꿈치~발끝 길이의 납작하고 긴 타원 (발 방향 = 발목→발가락 뿌리, 바닥과 수평)
+        const a = wpos(B['foot' + x]), t = wpos(B['ball' + x]), dir = t.clone().sub(a).setY(0).normalize();
+        footC[x] = { c: a.clone().add(dir.clone().multiplyScalar(0.055)).setY(0.044), dir };
       }
       attachBall(B.head, headC, 0.14, new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.38, metalness: 0.05 }));
       for (const x of ['_l', '_r']) {
         human.fistMesh[x] = attachBall(B['hand' + x], handC[x], 0.048, clayMat);
-        attachBall(B['foot' + x], footC[x], 0.058, clayMat);
+        const fb = attachBall(B['foot' + x], footC[x].c, 1, clayMat);
+        fb.geometry = new THREE.SphereGeometry(1, 40, 24);
+        fb.scale.set(0.125 / S0, 0.043 / S0, 0.05 / S0);          // 반지름: 길이 12.5cm, 높이 4.3cm, 폭 5cm
+        const fq = B['foot' + x].getWorldQuaternion(new THREE.Quaternion()).invert();
+        fb.quaternion.copy(fq.multiply(new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), footC[x].dir)));
       }
     }
     rig.fit();
