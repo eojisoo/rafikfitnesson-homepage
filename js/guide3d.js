@@ -2031,7 +2031,8 @@ function assistedPullupRig(ctx) {
       // 무릎 꿇은 높이: 내려간 자세(팔 쭉 폄)에서 손잡이가 머리 위 약 2.2m
       P0 = V(0, 0.98);
       poseBody(0);
-      const reach = (len.upper + len.fore + len.palm) * 0.97;
+      // 손잡이 높이: 내려간 자세에서 팔꿈치가 살짝 굽은 정도 (팔 길이의 89%) — 팔을 끝까지 쭉 뻗어 들고 있지 않게
+      const reach = (len.upper + len.fore + len.palm) * 0.89;
       for (const s of [-1, 1]) {
         const S = wpos(B[s < 0 ? 'upperarm_l' : 'upperarm_r']), dz = GZ - Math.abs(S.z), dx = 0.12;
         G[s] = V(S.x + dx, S.y + Math.sqrt(reach * reach - dz * dz - dx * dx), GZ * s);
