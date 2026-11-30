@@ -412,7 +412,7 @@ function createStage(container, makeRig) {
       const headC = wpos(B.head).add(V(0.022, 0.078, 0));
       const handC = {}, footC = {};
       for (const x of ['_l', '_r']) {
-        const h = wpos(B['hand' + x]); handC[x] = h.clone().add(wpos(B['middle_01' + x]).sub(h).normalize().multiplyScalar(0.05));
+        const h = wpos(B['hand' + x]), hd = wpos(B['middle_01' + x]).sub(h).normalize(); handC[x] = { c: h.clone().add(hd.clone().multiplyScalar(0.062)), d: hd };   // 손: 손목에서 쥐는 지점(약 8cm)까지 이어지는 둥근 주먹
         // 발: 뒤꿈치~발끝 길이의 납작하고 긴 타원 (발 방향 = 발목→발가락 뿌리, 바닥과 수평)
         const a = wpos(B['foot' + x]), t = wpos(B['ball' + x]), dir = t.clone().sub(a).setY(0).normalize();
         footC[x] = { c: a.clone().add(dir.clone().multiplyScalar(0.055)).setY(0.044), dir };
@@ -429,7 +429,10 @@ function createStage(container, makeRig) {
         neck.quaternion.copy(B.head.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())));
         B.head.add(neck); }
       for (const x of ['_l', '_r']) {
-        human.fistMesh[x] = attachBall(B['hand' + x], handC[x], 0.048, clayMat);
+        const fist = attachBall(B['hand' + x], handC[x].c, 1, clayMat);
+        fist.scale.set(0.046 / S0, 0.064 / S0, 0.042 / S0);          // 손 방향(세로)으로 조금 긴 타원
+        fist.quaternion.copy(B['hand' + x].getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), handC[x].d)));
+        human.fistMesh[x] = fist;
         // 운동화: 발 뼈에 붙임 (흰 갑피 + 흰 중창 + 짙은 밑창 + 주황 옆줄 + 끈 + 발목 입구)
         const foot = B['foot' + x], A0 = wpos(foot), dir = footC[x].dir, up = V(0, 1, 0);
         foot.scale.setScalar(S0); root.updateWorldMatrix(true, true);
@@ -1347,7 +1350,7 @@ function rackDeadliftRig(ctx) {
   const T = 0.07, Y0 = 0.04, GRIP = 0.25, BAR_R = 0.0145;
   let RX0 = -0.55, RX1 = 0.5; const RZ = 0.6;     // 파워랙 기둥 위치 (바 위치에 맞춰 다시 정함)
   const mach = new THREE.Group(); scene.add(mach);
-  let bar = null, barX = 0.1, pinY = 0.5, table = [], footX = 0, curTuck = 0;
+  let bar = null, barX = 0.1, pinY = 0.5, table = [], footX = 0, curTuck = 0, lastBX = 0.1;
 
   function buildRack() {
     for (const x of [RX0, RX1]) for (const s of [-1, 1]) {
@@ -1397,9 +1400,9 @@ function rackDeadliftRig(ctx) {
     const n = table.length - 1, f = Math.min(n, Math.max(0, p * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i;
     const a = table[i], b = table[i + 1];
     const phi = a.phi + (b.phi - a.phi) * t, hx = a.px + (b.px - a.px) * t, hy = a.py + (b.py - a.py) * t, by = a.by + (b.by - a.by) * t;
-    curTuck = a.tuck + (b.tuck - a.tuck) * t;
+    curTuck = a.tuck + (b.tuck - a.tuck) * t; lastBX = a.bx + (b.bx - a.bx) * t;
     poseAt(phi, hx, hy); applyFist();
-    for (const s of [-1, 1]) arm(s, V(barX, by, GRIP * s), V(-0.2, 0, 1 * s).normalize());   // 팔은 곧게, 팔꿈치는 바깥
+    for (const s of [-1, 1]) arm(s, V(lastBX, by, GRIP * s), V(-0.2, 0, 1 * s).normalize());   // 팔은 곧게, 팔꿈치는 바깥
     return by;
   }
 
@@ -1409,11 +1412,11 @@ function rackDeadliftRig(ctx) {
       const by = poseFull(p);
       for (const x of ['_l', '_r']) {
         const an = wpos(B['foot' + x]), kn = wpos(B['calf' + x]), th = wpos(B['thigh' + x]);
-        r.barShin = Math.min(r.barShin, segDistG(V(barX, by, -0.35), V(barX, by, 0.35), an, kn) - 0.055 - BAR_R);
-        r.barThighDepth = Math.min(r.barThighDepth, segDistG(V(barX, by, -0.35), V(barX, by, 0.35), kn, th) - 0.075 - BAR_R);
+        r.barShin = Math.min(r.barShin, segDistG(V(lastBX, by, -0.35), V(lastBX, by, 0.35), an, kn) - 0.055 - BAR_R);
+        r.barThighDepth = Math.min(r.barThighDepth, segDistG(V(lastBX, by, -0.35), V(lastBX, by, 0.35), kn, th) - 0.075 - BAR_R);
       }
-      for (const x of [RX0, RX1]) for (const s of [-1, 1]) r.barRack = Math.min(r.barRack, segDistG(V(barX, by, -1.1), V(barX, by, 1.1), V(x, Y0, RZ * s), V(x, 2.2, RZ * s)) - 0.025 - T / 2);
-      for (const s of [-1, 1]) for (let k = 0; k < 16; k++) { const t = k / 16 * Math.PI * 2, pt = V(barX + Math.cos(t) * 0.225, by + Math.sin(t) * 0.225, 0.86 * s); for (const x of [RX0, RX1]) r.platesRack = Math.min(r.platesRack, segDistG(pt, pt, V(x, Y0, RZ * s), V(x, 2.2, RZ * s)) - T / 2); r.platesFloor = Math.min(r.platesFloor, pt.y - 0.02); }
+      for (const x of [RX0, RX1]) for (const s of [-1, 1]) r.barRack = Math.min(r.barRack, segDistG(V(lastBX, by, -1.1), V(lastBX, by, 1.1), V(x, Y0, RZ * s), V(x, 2.2, RZ * s)) - 0.025 - T / 2);
+      for (const s of [-1, 1]) for (let k = 0; k < 16; k++) { const t = k / 16 * Math.PI * 2, pt = V(lastBX + Math.cos(t) * 0.225, by + Math.sin(t) * 0.225, 0.86 * s); for (const x of [RX0, RX1]) r.platesRack = Math.min(r.platesRack, segDistG(pt, pt, V(x, Y0, RZ * s), V(x, 2.2, RZ * s)) - T / 2); r.platesFloor = Math.min(r.platesFloor, pt.y - 0.02); }
       for (const x of ['_l', '_r']) { const h = wpos(B['hand' + x]); r.hands = Math.min(r.hands, Math.abs(h.z) - 0.2); }
     }
     for (const k in r) r[k] = +r[k].toFixed(3);
@@ -1437,30 +1440,48 @@ function rackDeadliftRig(ctx) {
       const armLen = (len.upper + len.fore + len.palm) * 0.98;
       const hipAt = (beta) => K.clone().add(V(-Math.sin(beta) * len.thigh, Math.cos(beta) * len.thigh));
       // w: 끝 자세 쪽으로 갈수록 1 — 어깨를 바 위에 맞추는 기울기 대신 곧게 선 자세 + 골반 말아 넣기
+      // 다리 앞 표면 찾기 (바가 다리를 뚫지 않고 표면을 타고 올라가게) — 허벅지·정강이 정점만 미리 골라 그 위치만 계산 (빠름)
+      const legVerts = [];
+      human.root.traverse((o) => {
+        if (!o.isSkinnedMesh) return;
+        const bi = o.skeleton.bones.map((bn) => /^(thigh|calf)_(l|r)$/.test(bn.name)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+        const ids = []; for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bi[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (w > 0.6) ids.push(i); }
+        legVerts.push([o, ids]);
+      });
+      const vtmp = new THREE.Vector3();
+      const legFront = (y) => { let fx = -9; human.root.updateMatrixWorld(true);
+        for (const [m, ids] of legVerts) { m.skeleton.update(); for (const i of ids) { m.getVertexPosition(i, vtmp); vtmp.applyMatrix4(m.matrixWorld); if (Math.abs(vtmp.y - y) < 0.02 && vtmp.x > fx) fx = vtmp.x; } }
+        return fx; };
+      // w: 끝 자세 쪽으로 갈수록 1 — 어깨를 바 위에 맞추는 기울기 대신 곧게 선 자세 + 골반 말아 넣기
       const sample = (beta, w = 0) => {
         const H = hipAt(beta); curTuck = 0;
         let phi = solvePhi(H);
         phi = phi * (1 - w) + (-0.015) * w; curTuck = -0.14 * w;
-        const r = poseHip(phi, H), S = wpos(B.upperarm_r), dx = barX - S.x;
-        return { phi, tuck: curTuck, px: r.px, py: r.py, by: S.y - Math.sqrt(Math.max(0.01, armLen * armLen - dx * dx)) };
+        const r = poseHip(phi, H), S = wpos(B.upperarm_r);
+        const byAt = (bx) => S.y - Math.sqrt(Math.max(0.01, armLen * armLen - (bx - S.x) ** 2));
+        let bx = barX, by = byAt(bx);
+        for (let k = 0; k < 3; k++) { bx = Math.max(barX, legFront(by) + BAR_R + 0.004); by = byAt(bx); }
+        return { phi, tuck: curTuck, px: r.px, py: r.py, by, bx };
       };
       // 시작 β0: 바 높이가 안전바 높이가 되는 허벅지 각도 (엉덩이를 뒤로 뺀 정도)
       let lo = 0.2, hi = 1.3;
       for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (sample(m).by > pinY) lo = m; else hi = m; }
       const b0 = (lo + hi) / 2, bE = 2 * Math.PI / 180;       // 끝: 허벅지 2° (다리를 거의 다 펴고 바르게 섬)
       table = [];
-      for (let i = 0; i <= 30; i++) { const p = i / 30, k = Math.min(1, Math.max(0, (p - 0.6) / 0.4)), w = k * k * (3 - 2 * k); const t = sample(b0 + (bE - b0) * p, w); t.by = Math.max(pinY, t.by); table.push(t); }
+      for (let i = 0; i <= 30; i++) { const p = i / 30, k = Math.min(1, Math.max(0, (p - 0.35) / 0.65)), w = k * k * k * (k * (k * 6 - 15) + 10); const t = sample(b0 + (bE - b0) * p, w); t.by = Math.max(pinY, t.by); table.push(t); }
       table[0].by = pinY;
+      // 바 앞뒤 위치는 부드럽게 (이웃 평균)
+      for (let pass = 0; pass < 3; pass++) for (let i = 1; i < table.length - 1; i++) table[i].bx = Math.max(table[i].bx, (table[i - 1].bx + table[i + 1].bx) / 2);
       // 랙은 바 위치 기준: 바보다 앞 45cm, 뒤 65cm
       RX1 = barX + 0.45; RX0 = barX - 0.65;
       buildRack();
-      setPath(table.map((t) => V(barX, t.by, GRIP + 0.12)));
+      setPath(table.map((t) => V(t.bx, t.by, GRIP + 0.12)));
       checkOverlap();
     },
     poseMachine(p) {
       if (!bar || !table.length) return;
       const n = table.length - 1, f = Math.min(n, Math.max(0, p * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i;
-      bar.position.set(barX, table[i].by + (table[i + 1].by - table[i].by) * t, 0);
+      bar.position.set(table[i].bx + (table[i + 1].bx - table[i].bx) * t, table[i].by + (table[i + 1].by - table[i].by) * t, 0);
     },
     poseHuman: (p) => { poseFull(p); }
   };
