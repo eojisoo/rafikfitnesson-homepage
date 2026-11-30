@@ -1999,8 +1999,8 @@ function assistedPullupRig(ctx) {
   const R = 0.78, R2 = 0.32;                        // 무릎 패드 레버 길이 / 회전축 앞쪽 짧은 팔
   let P0 = V(0, 1.1), G = {}, Pv = V(0, 0), A0 = 0, padTop0 = 0, Xu = 0.5, kneeX = 0, lift = 0.45;
   let pad = null, leverBar = null, leverFront = null, cable = [], stack = null, F = V(0, 0), cableLen1 = 0, cableTop = V(0, 0);
-  // 발: 무릎 꿇은 자세 — 발등이 뒤로 펴지고 발바닥은 위로 (기본 자세를 z축으로 약 160° 돌림)
-  const footQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI - 0.35);
+  // 발: 무릎 꿇은 자세 — 힘을 빼고 패드 뒤 끝에서 아래로 늘어짐 (발끝이 뒤쪽 아래 약 45°)
+  const footQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI + 0.8);
   const ang = (p) => -A0 + 2 * A0 * p;              // 레버 각도 (패드 쪽이 내려간 상태 → 올라간 상태)
   const padAt = (p) => Pv.clone().add(V(-Math.cos(ang(p)) * R, Math.sin(ang(p)) * R));
   const frontAt = (p) => Pv.clone().add(V(Math.cos(ang(p)) * R2, -Math.sin(ang(p)) * R2));
@@ -2044,7 +2044,7 @@ function assistedPullupRig(ctx) {
       const kn = wpos(B.calf_r); kneeX = kn.x;
       padTop0 = kn.y - 0.055;
       A0 = Math.asin(lift / 2 / R);
-      const padC0 = V(kn.x - 0.12, padTop0 - 0.04);
+      const padC0 = V(kn.x - 0.07, padTop0 - 0.04);              // 패드 뒤 끝이 발목 바로 앞 → 발은 패드 밖으로 늘어짐
       Pv = padC0.clone().add(V(Math.cos(-A0) * R, -Math.sin(-A0) * R));   // padAt(0) = padC0
       Xu = Math.max(Pv.x + 0.12, G[1].x + 0.28);
       // ---- 프레임 ----
