@@ -111,6 +111,79 @@ function ik(S, H, a, b, pole) {
 // ============================================================
 // 공통 무대
 // ============================================================
+// ============================================================
+// 운동화 (발목 기준 좌표: x = 발끝 방향, y = 위, z = 옆) — A = 발목 높이(바닥 → 발목)
+//  - 밑창: 발 모양 윤곽(뒤꿈치 둥글게, 앞쪽 넓게, 발끝 둥글게)을 두께로 뽑고 앞코를 살짝 들어 올림
+//  - 갑피: 길이 방향(u) × 둘레(v) 곡면 — 뒤꿈치는 높고 발끝으로 갈수록 낮아짐, 위치별로 색을 칠함
+// ============================================================
+function makeSneaker(A) {
+  const g = new THREE.Group(), G0 = -A;
+  const XH = -0.078, XT = 0.196, LEN = XT - XH;
+  // 발 윤곽 반폭 (t: 뒤꿈치 0 → 발끝 1)
+  const halfW = (t) => {
+    const base = 0.031 + 0.017 * Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.78) * 0.5), 1.6) - (t > 0.78 ? 0.006 * ((t - 0.78) / 0.22) : 0) - (t > 0.3 && t < 0.55 ? 0.0035 * Math.sin(Math.PI * (t - 0.3) / 0.25) : 0);
+    const capH = t < 0.11 ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - t / 0.11, 2))) : 1;
+    const capT = t > 0.8 ? Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.8) / 0.2, 2))) : 1;
+    return base * capH * capT;
+  };
+  const toeSpring = (x) => (x > 0.12 ? 0.022 * Math.pow((x - 0.12) / (XT - 0.12), 2) : 0) + (x < -0.05 ? 0.006 * Math.pow((-0.05 - x) / 0.028, 2) : 0);
+  const outline = (grow) => { const sh = new THREE.Shape(), N = 64; for (let i = 0; i <= N; i++) { const t = i / N; const x = XH + t * LEN, w = halfW(t) + grow; if (i === 0) sh.moveTo(x, -w); else sh.lineTo(x, -w); } for (let i = N; i >= 0; i--) { const t = i / N; sh.lineTo(XH + t * LEN, halfW(t) + grow); } return sh; };
+  const soleLayer = (grow, h, y0, color, rough) => {
+    const geo = new THREE.ExtrudeGeometry(outline(grow), { depth: h, bevelEnabled: true, bevelThickness: Math.min(0.004, h / 3), bevelSize: 0.003, bevelSegments: 2, curveSegments: 8 });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, y0, 0);
+    const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + toeSpring(p.getX(i)));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 })); m.castShadow = true; g.add(m); return m;
+  };
+  soleLayer(0.002, 0.007, G0 + 0.002, 0x2a2c2f, 0.85);          // 밑창 (고무)
+  soleLayer(0.004, 0.022, G0 + 0.011, 0xf6f5f1, 0.6);           // 중창 (흰 폼)
+  // 갑피 높이 (밑창 위에서) — 뒤꿈치·발목 쪽이 높고 앞으로 낮아짐
+  const upH = (t) => {
+    const h = t < 0.3 ? 0.072 - 0.006 * Math.pow((0.3 - t) / 0.3, 2) : t < 0.62 ? 0.072 - 0.024 * Math.pow((t - 0.3) / 0.32, 1.3) : 0.048 - 0.022 * Math.pow((t - 0.62) / 0.38, 1.4);
+    return h;
+  };
+  const Y0 = G0 + 0.03, segU = 140, segV = 72;
+  const pos = [], col = [], idx = [];
+  const C = { white: [0.93, 0.93, 0.92], gray: [0.78, 0.79, 0.8], orange: [0.996, 0.384, 0.004], dark: [0.12, 0.12, 0.13] };
+  for (let i = 0; i <= segU; i++) {
+    const t = i / segU, x = XH + 0.004 + t * (LEN - 0.01), w = halfW(t) * 0.97, h = upH(t), ts = toeSpring(x);
+    for (let j = 0; j <= segV; j++) {
+      const th = Math.PI * j / segV, sz = Math.cos(th), sy = Math.sin(th);
+      // 단면: 옆은 거의 세워지고 위는 둥글게 (지수 < 1)
+      const yy = Math.pow(sy, 0.55) * h, zz = Math.sign(sz) * Math.pow(Math.abs(sz), 0.8) * w;
+      pos.push(x, Y0 + yy + ts, zz);
+      // 색: 혀(발등 가운데)·앞코·뒤꿈치 덧댐은 연회색, 옆 주황 줄
+      const side = Math.abs(sz), up = yy / Math.max(0.001, h);
+      const sst = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+      const mix = (c1, c2, f) => c1.map((v, k) => v + (c2[k] - v) * f);
+      let c = C.white;
+      c = mix(c, C.gray, sst(0.84, 0.88, t) * (1 - sst(0.7, 0.78, up)));                 // 앞코
+      c = mix(c, C.gray, (1 - sst(0.15, 0.19, t)) * (1 - sst(0.75, 0.83, up)));          // 뒤꿈치 덧댐
+      c = mix(c, C.gray, sst(0.3, 0.34, t) * (1 - sst(0.62, 0.66, t)) * (1 - sst(0.32, 0.4, side)) * sst(0.86, 0.92, up)); // 혀
+      const band = 0.62 - (t - 0.25) * 0.9;           // 옆 줄: 뒤에서 앞으로 비스듬히 내려감
+      c = mix(c, C.orange, sst(0.22, 0.27, t) * (1 - sst(0.67, 0.72, t)) * sst(0.45, 0.58, side) * (1 - sst(0.09, 0.13, Math.abs(up - band))));
+      col.push(...c);
+    }
+  }
+  for (let i = 0; i < segU; i++) for (let j = 0; j < segV; j++) { const a = i * (segV + 1) + j, b = a + segV + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const ug = new THREE.BufferGeometry(); ug.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ug.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ug.setIndex(idx); ug.computeVertexNormals();
+  const upper = new THREE.Mesh(ug, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide })); upper.castShadow = true; g.add(upper);
+  // 발목 입구 (짙은 안감 + 테두리) — 다리가 들어가는 자리
+  const tC = 0.2, xC = XH + tC * LEN, hC = upH(tC);
+  const lining = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 32), new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.8 }));
+  lining.scale.set(0.047, 0.006, 0.036); lining.position.set(xC + 0.004, Y0 + hC - 0.001, 0); lining.rotation.z = -0.12; g.add(lining);
+  // 뒤꿈치 고리
+  const tab = new THREE.Mesh(new RoundedBoxGeometry(0.012, 0.028, 0.02, 2, 0.004), new THREE.MeshStandardMaterial({ color: 0xfe6201, roughness: 0.5 }));
+  tab.position.set(XH + 0.003, Y0 + upH(0.02) + 0.006, 0); g.add(tab);
+  // 신발끈: 발등 위로 교차
+  const laceM = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.7 });
+  for (let k = 0; k < 5; k++) {
+    const t = 0.36 + k * 0.055, x = XH + t * LEN, y = Y0 + upH(t) + toeSpring(x) + 0.003;
+    for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.004, 0.034), laceM); l.position.set(x, y, 0); l.rotation.y = 0.35 * s; l.rotation.z = -0.35; l.castShadow = true; g.add(l); }
+  }
+  return g;
+}
+
 function createStage(container, makeRig) {
   const M = mats();
   const scene = new THREE.Scene();
@@ -353,18 +426,7 @@ function createStage(container, makeRig) {
         const shoe = new THREE.Group(); shoe.position.copy(foot.worldToLocal(A0.clone())); shoe.scale.setScalar(1 / S0);
         shoe.quaternion.copy(foot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir, up, dir.clone().cross(up).normalize()))));
         foot.add(shoe);
-        const g0 = -A0.y, sm = (c, r = 0.55) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0 });
-        const add = (geo, mat, x0, y0, z0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x0, y0, z0); m.scale.set(sx, sy, sz); m.castShadow = true; shoe.add(m); return m; };
-        add(new RoundedBoxGeometry(0.285, 0.014, 0.104, 2, 0.006), sm(0x26282b, 0.8), 0.05, g0 + 0.007, 0);
-        add(new RoundedBoxGeometry(0.28, 0.026, 0.102, 3, 0.011), sm(0xf3f3f1), 0.05, g0 + 0.026, 0);
-        const upper = sm(0xe9e9e7, 0.5);
-        add(new THREE.SphereGeometry(1, 36, 22), upper, 0.1, g0 + 0.042, 0, 0.088, 0.036, 0.049);        // 발끝 (앞코)
-        add(new THREE.SphereGeometry(1, 36, 22), upper, 0.0, g0 + 0.062, 0, 0.075, 0.05, 0.049);        // 뒤꿈치·발목 쪽
-        add(new THREE.CylinderGeometry(0.044, 0.05, 0.05, 24), upper, -0.004, g0 + 0.085, 0);            // 발목 둘레
-        add(new THREE.CylinderGeometry(0.041, 0.043, 0.014, 24), sm(0x1d1e20, 0.7), -0.004, g0 + 0.112, 0); // 발목 입구 (짙은 테두리)
-        const tg = add(new RoundedBoxGeometry(0.1, 0.012, 0.05, 2, 0.005), sm(0xdedede, 0.6), 0.055, g0 + 0.07, 0); tg.rotation.z = -0.42;  // 발등(혀)
-        for (const zz of [-1, 1]) { const st = add(new THREE.BoxGeometry(0.12, 0.012, 0.003), sm(0xfe6201, 0.45), 0.05, g0 + 0.056, zz * 0.0495); st.rotation.z = -0.22; }
-        for (let i = 0; i < 4; i++) { const lx = 0.035 + i * 0.019, ly = g0 + 0.078 - (lx - 0.035) * 0.45; const lc = add(new THREE.BoxGeometry(0.006, 0.005, 0.042), sm(0x1d1e20, 0.7), lx, ly, 0); lc.rotation.z = -0.42; }
+        shoe.add(makeSneaker(A0.y));
       }
     }
     rig.fit();
