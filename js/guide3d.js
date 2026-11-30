@@ -2445,6 +2445,164 @@ function hipAbductionRig(ctx) {
   };
 }
 
+// ============================================================
+// 기구 16: 벨트 스쿼트 (부티빌더 벨트 스쿼트, 레버 원판식)
+//  - 넓은 발판 위에 서서 엉덩이에 벨트를 차고, 벨트 앞 고리를 체인으로 다리 사이의 레버 끝에 연결
+//  - 앞쪽 Y자 기둥의 가운데 가로 손잡이를 잡고 스쿼트 — 레버는 뒤쪽 아래 축을 중심으로 오르내림 (원판은 축 가까이)
+// ============================================================
+function beltSquatRig(ctx) {
+  const { scene, M, human, wpos, aim, resetBody, legFlat, arm, applyFist, setPath } = ctx;
+  const mach = new THREE.Group(); scene.add(mach);
+  const blk = new THREE.MeshStandardMaterial({ color: 0x3b3e41, roughness: 0.45, metalness: 0.45 });
+  const blkE = new THREE.MeshStandardMaterial({ color: 0x232527, roughness: 0.4, metalness: 0.5 });
+  const org = new THREE.MeshStandardMaterial({ color: 0xfe6201, roughness: 0.5, metalness: 0.1 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd9dcdd, roughness: 0.25, metalness: 0.85 });
+  const PLAT = 0.14, FZ = 0.21, TOE = 0.33, D2R = Math.PI / 180;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  // p = 0: 선 자세 → p = 1: 깊은 스쿼트 (무릎 안쪽 약 75°), 상체는 비교적 세움
+  const kneeIn = (p) => lerp(172, 75, p) * D2R, shinFw = (p) => lerp(3, 36, p) * D2R, lean = (p) => lerp(8, 24, p) * D2R;
+  const P = V(1.5, 0.46, 0);                                          // 레버 축
+  let L = 1.4, C = 0.2, G = {}, UX = 0.5, lever = null, belt = null, beltOff = V(0, 0, 0), ringOff = V(0, 0, 0), chain = null, straps = [], RZ = 0.12, beltRx = 0.15, beltRz = 0.17;
+  const ankle = (s) => V(0.0, human.len.ankleH + PLAT, FZ * s);
+  function body(p) {
+    const { B, len } = human;
+    const g = shinFw(p), f = Math.PI - kneeIn(p);
+    const Ak = V(0, len.ankleH + PLAT), Kk = Ak.clone().add(V(Math.sin(g), Math.cos(g)).multiplyScalar(len.shin * Math.cos(TOE * 0.5)));
+    const Hk = Kk.clone().add(V(Math.sin(g - f), Math.cos(g - f)).multiplyScalar(len.thigh * Math.cos(TOE * 0.5)));
+    resetBody(V(0, 0, 0)); const o = wpos(B.thigh_r).sub(wpos(B.pelvis));
+    const w = FZ - Math.abs(o.z), L2 = Hk.clone().sub(Ak).length(), dy = L2 - Math.sqrt(Math.max(0.01, L2 * L2 - w * w));
+    resetBody(V(Hk.x - o.x, Hk.y - o.y - dy, 0));
+    const sp = wpos(B.spine_01), Ls = wpos(B.neck_01).distanceTo(sp), lb = lean(p);
+    aim(B.spine_01, B.neck_01, sp.clone().add(V(Math.sin(lb) * Ls, Math.cos(lb) * Ls, 0)));
+    const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk), la = lb * 0.4;
+    aim(B.neck_01, B.head, nk.clone().add(V(Math.sin(la), Math.cos(la)).multiplyScalar(hl)));
+    for (const s of [-1, 1]) {
+      const toe = V(Math.cos(TOE), 0, Math.sin(TOE) * s);
+      legFlat(s, ankle(s), toe.clone().add(V(0, 0.15, 0)).normalize(), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -TOE * s));   // 무릎은 발끝 방향
+    }
+  }
+  function poseFull(p) { body(p); applyFist(); for (const s of [-1, 1]) arm(s, G[s], V(-0.2, -1, 0.6 * s).normalize()); }
+  // 벨트 고리 R에서 체인 길이 C만큼 아래, 레버 원 위의 점
+  function leverEnd(R) {
+    const at = (t) => V(P.x - L * Math.cos(t), P.y + L * Math.sin(t), 0);
+    let lo = -0.5, hi = 0.6;                                             // t: 레버가 축에서 앞쪽 위로 드는 각
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, E = at(m); if (R.y - E.y > C || E.distanceTo(R) > C) lo = m; else hi = m; }
+    const t = (lo + hi) / 2; return { t, E: at(t) };
+  }
+  return {
+    muscles: { quad: 1, glute: 0.9, ham: 0.35, calf: 0.2 },
+    target: V(0.25, 0.92, 0), logoAt: V(-0.8, 0, 0.9),
+    views: { side: V(0.4, 1.3, 4.7), front: V(3.6, 1.8, 2.2), diag: V(-2.6, 1.9, 3.1), back: V(-3.9, 1.6, 0.6) },
+    fit() {
+      const { B, len } = human;
+      // ---- 벨트: 엉덩이 둘레를 몸 표면으로 재서 타원 띠로 ----
+      body(0);
+      const meshes = []; human.root.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); meshes.push(o); } }); human.root.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster();
+      const pel = wpos(B.pelvis), by = pel.y + 0.0;
+      const hit = (from, dir) => { ray.set(from, dir); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.point : null; };
+      const fr = hit(V(pel.x + 1, by, 0), V(-1, 0, 0)), bk = hit(V(pel.x - 1, by, 0), V(1, 0, 0)), sd = hit(V(pel.x, by, 1), V(0, 0, -1));
+      const fx = fr ? fr.x : pel.x + 0.12, bx = bk ? bk.x : pel.x - 0.14, sz = sd ? sd.z : 0.17;
+      beltRx = (fx - bx) / 2 + 0.014; beltRz = sz + 0.014;
+      beltOff = V((fx + bx) / 2 - pel.x, by - pel.y, 0);
+      belt = new THREE.Group(); scene.add(belt);
+      const bandGeo = new THREE.CylinderGeometry(1, 1, 0.11, 48, 1, true); const band = new THREE.Mesh(bandGeo, new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.8, side: THREE.DoubleSide })); band.scale.set(beltRx, 1, beltRz); band.castShadow = true; belt.add(band);
+      for (const yy of [-0.055, 0.055]) { const edge = new THREE.Mesh(new THREE.TorusGeometry(1, 0.006, 6, 48), M.rubber); edge.rotation.x = Math.PI / 2; edge.scale.set(beltRx, beltRz, 1); edge.position.y = yy; belt.add(edge); }
+      const logoB = box(0.004, 0.05, 0.09, org); logoB.position.set(-beltRx - 0.002, 0, 0); belt.add(logoB);
+      // 앞쪽 양옆 고리 → 가운데 고리
+      RZ = beltRz * 0.55; ringOff = V(beltRx + 0.06, -0.1, 0);
+      for (const s of [-1, 1]) { const dr = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 16), steel); dr.position.set(beltRx * Math.sqrt(1 - 0.55 * 0.55), -0.02, RZ * s); belt.add(dr); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 8, 20), steel); ring.position.copy(ringOff); belt.add(ring);
+      const cm = new THREE.MeshStandardMaterial({ color: 0xbfc3c5, roughness: 0.3, metalness: 0.8 });
+      for (const s of [-1, 1]) { const st = mkPlaceRod(scene, 0.006, M.rubber); straps.push([st, s]); }
+      chain = mkPlaceRod(scene, 0.007, cm);
+      // ---- 레버 길이: 선 자세에서 체인이 거의 수직이 되게 ----
+      const R0 = pel.clone().add(beltOff).add(ringOff);
+      L = Math.hypot(P.x - R0.x, P.y - (R0.y - C)) ;
+      // ---- 손잡이 위치: 선 자세·앉은 자세 모두 손이 닿는 가운데 가로 손잡이 ----
+      const armL = len.upper + len.fore + len.palm * 0.5, Ss = [0, 0.5, 1].map((p) => { body(p); return wpos(B.upperarm_r); });
+      const gy = (Ss[0].y + Ss[2].y) / 2 - 0.12, gz = 0.3;
+      let gx = Ss[2].x + 0.6;
+      while (Ss.some((S) => V(gx, gy, gz).distanceTo(S) > armL * 0.96) && gx > Ss[2].x + 0.25) gx -= 0.01;
+      for (const s of [-1, 1]) G[s] = V(gx, gy, gz * s);
+      UX = gx + 0.03;
+      body(0);
+      // ---- 바닥: 발판 두 장 + 뒤 바퀴, 긴 프레임이 레버 축까지 ----
+      const PX0 = -0.55, PX1 = 0.38;
+      for (const s of [-1, 1]) {
+        const fp = new THREE.Mesh(new RoundedBoxGeometry(PX1 - PX0, 0.03, 0.4, 2, 0.008), blkE); fp.position.set((PX0 + PX1) / 2, PLAT - 0.015, 0.205 * s); fp.castShadow = fp.receiveShadow = true; mach.add(fp);
+        for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { const sl = box(0.07, 0.004, 0.018, M.rubber); sl.position.set(PX0 + 0.1 + i * 0.09, PLAT + 0.001, (0.07 + j * 0.075) * s); mach.add(sl); }
+        tube(V(PX0, 0.07, 0.36 * s), V(P.x + 0.1, 0.07, 0.36 * s), 0.09, blk, mach);
+        const wh = cyl(0.055, 0.04, M.rubber, 'z'); wh.position.set(PX0 - 0.03, 0.055, 0.42 * s); mach.add(wh);
+        const hb = cyl(0.02, 0.05, steel, 'z'); hb.position.set(PX0 - 0.03, 0.055, 0.42 * s); mach.add(hb);
+        for (const x of [PX1 - 0.05, UX + 0.4, P.x]) { const ft = box(0.08, 0.03, 0.08, M.rubber); ft.position.set(x, 0.015, 0.36 * s); mach.add(ft); }
+      }
+      for (const x of [PX0, PX1, UX, P.x + 0.1]) tube(V(x, 0.07, -0.36), V(x, 0.07, 0.36), 0.08, blk, mach);
+      tube(V(PX1, 0.09, 0), V(P.x, 0.09, 0), 0.09, blk, mach);
+      // ---- 앞 Y자 기둥: 가운데 손잡이 + 위 가로봉, 주황 띠 ----
+      const TOP = gy + 0.5;
+      for (const s of [-1, 1]) {
+        tube(V(UX, 0.07, 0.09 * s), V(UX, gy + 0.08, 0.09 * s), 0.08, blk, mach);
+        tube(V(UX, gy + 0.08, 0.09 * s), V(UX + 0.05, TOP, 0.15 * s), 0.08, blk, mach);
+        tube(V(UX, gy - 0.18, 0.09 * s), V(UX + 0.06, gy - 0.02, 0.3 * s), 0.05, blk, mach);     // 손잡이 받침 V자
+        tube(V(UX + 0.4, 0.07, 0.09 * s), V(UX, gy - 0.25, 0.09 * s), 0.07, blk, mach);          // 뒤 버팀
+      }
+      const mid = cyl(0.025, 0.95, M.rubber, 'z'); mid.position.set(gx, gy, 0); mach.add(mid);
+      const midIn = cyl(0.028, 0.3, blk, 'z'); midIn.position.set(gx, gy, 0); mach.add(midIn);
+      const top = cyl(0.026, 0.8, M.rubber, 'z'); top.position.set(UX + 0.05, TOP, 0); mach.add(top);
+      const tplate = box(0.03, 0.18, 0.34, blk); tplate.position.set(UX + 0.05, TOP - 0.1, 0); mach.add(tplate);
+      const lg = box(0.004, 0.06, 0.06, org); lg.position.set(UX + 0.033, TOP - 0.1, 0); mach.add(lg);
+      for (const s of [-1, 1]) {
+        const band = box(0.012, gy - 0.12, 0.06, org); band.position.set(gx + 0.02, (gy + 0.09) / 2, 0.24 * s); band.rotation.x = 0.06 * s; mach.add(band);
+      }
+      // 뒤 축 받침 (U자 브래킷) + 원판 봉
+      for (const s of [-1, 1]) { const br = box(0.12, P.y + 0.02, 0.04, blk); br.position.set(P.x, (P.y + 0.07) / 2, 0.1 * s); mach.add(br); }
+      const ax = cyl(0.03, 0.26, steel, 'z'); ax.position.copy(P); mach.add(ax);
+      // 레버가 쉬는 받침
+      const rest = box(0.08, 0.05, 0.12, M.rubber); rest.position.set(UX + 0.12, 0.3, 0); mach.add(rest); tube(V(UX + 0.12, 0.07), V(UX + 0.12, 0.28), 0.06, blk, mach);
+      // ---- 레버 (축 기준, -x 방향으로 뻗음) ----
+      lever = new THREE.Group(); lever.position.copy(P); mach.add(lever);
+      tube(V(0, 0, 0), V(-L + 0.2, 0, 0), 0.09, blk, lever);
+      const tip = box(0.32, 0.07, 0.012, steel); tip.position.set(-L + 0.12, 0, 0.05); lever.add(tip);
+      const tip2 = tip.clone(); tip2.position.z = -0.05; lever.add(tip2);
+      for (let i = 0; i < 4; i++) { const hole = cyl(0.008, 0.11, M.rubber, 'z'); hole.position.set(-L + 0.05 + i * 0.06, 0, 0); lever.add(hole); }
+      const sw = cyl(0.012, 0.11, steel, 'z'); sw.position.set(-L, 0, 0); lever.add(sw);
+      const sleeveP = V(-0.22, 0, 0);
+      const horn = cyl(0.025, 0.95, steel, 'z'); horn.position.copy(sleeveP); lever.add(horn);
+      for (const s of [-1, 1]) { const sl = cyl(0.03, 0.22, M.rubber, 'z'); sl.position.set(sleeveP.x, 0, 0.36 * s); lever.add(sl); const pl = cyl(0.225, 0.045, M.plate, 'z'); pl.position.set(sleeveP.x, 0, 0.27 * s); lever.add(pl); }
+      // 이동 경로: 엉덩이
+      setPath(Array.from({ length: 31 }, (_, i) => { body(i / 30); return wpos(B.pelvis).add(V(-0.2, 0, 0.35)); }));
+      // ---- 검사 ----
+      const r = { kneeDeg: 0, chainKnee: 9, leverShin: 9, beltDrop: 0 };
+      let y0 = 0;
+      for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+        poseFull(p); syncMach(p);
+        const T = wpos(B.thigh_r), K = wpos(B.calf_r), A = wpos(B.foot_r); r.kneeDeg = +(T.clone().sub(K).angleTo(A.clone().sub(K)) * 180 / Math.PI).toFixed(1);
+        const R = belt.localToWorld(ringOff.clone()), { E } = leverEnd(R);
+        for (const x of ['_l', '_r']) { const k = wpos(B['calf' + x]), a = wpos(B['foot' + x]), t = wpos(B['thigh' + x]); r.chainKnee = Math.min(r.chainKnee, segDistG(R, E, t, k) - 0.08); r.leverShin = Math.min(r.leverShin, segDistG(E, P, k, a) - 0.1); }
+        if (p === 0) y0 = R.y; else r.beltDrop = +(y0 - R.y).toFixed(3);
+      }
+      r.chainKnee = +r.chainKnee.toFixed(3); r.leverShin = +r.leverShin.toFixed(3);
+      human.bsCheck = r;
+      body(0);
+    },
+    // 벨트·체인·레버는 사람 자세를 따라가므로 사람을 움직인 뒤에 맞춤
+    poseMachine() {},
+    poseHuman: (p) => { poseFull(p); syncMach(p); }
+  };
+  function syncMach(p) {
+      if (!lever) return;
+      const { B } = human;
+      const pel = wpos(B.pelvis);
+      // 앉을수록 골반이 앞으로 말려 벨트 앞쪽이 올라감 (허벅지에 묻히지 않게)
+      const tl = lerp(0, 22, p) * D2R; belt.position.copy(pel).add(beltOff); belt.rotation.z = tl;
+      const R = belt.localToWorld(ringOff.clone()), { t, E } = leverEnd(R);
+      lever.rotation.z = -t;
+      placeRodBetween(chain, R, E);
+      for (const [st, s] of straps) placeRodBetween(st, belt.localToWorld(V(beltRx * Math.sqrt(1 - 0.55 * 0.55), -0.02, RZ * s)), R);
+  }
+}
+
 export function createHighRow(container) { return createStage(container, highRowRig); }
 export function createTBarRow(container) { return createStage(container, tBarRowRig); }
 export function createLateralRaise(container) { return createStage(container, lateralRaiseRig); }
@@ -2460,3 +2618,4 @@ export function createShoulderPress(container) { return createStage(container, s
 export function createPushdown(container) { return createStage(container, pushdownRig); }
 export function createAssistedPullup(container) { return createStage(container, assistedPullupRig); }
 export function createHipAbduction(container) { return createStage(container, hipAbductionRig); }
+export function createBeltSquat(container) { return createStage(container, beltSquatRig); }
