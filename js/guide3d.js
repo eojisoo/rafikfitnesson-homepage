@@ -2293,6 +2293,132 @@ function assistedPullupRig(ctx) {
   };
 }
 
+// ============================================================
+// 기구 15: 스탠딩 힙 어브덕션 (원판식)
+//  - 발판 위에 서서 앞 패드 두 개에 골반·배를 기대고, 위쪽 세로 손잡이를 잡음
+//  - 오른 다리 바깥(무릎 위)에 닿은 롤러 패드를 옆으로 밀어냄 — 레버 축은 엉덩이 관절과 같은 선(앞뒤 방향)
+//  - 레버 축은 기구 뒤로 이어져 옆으로 뻗은 크랭크(주황) + 원판 봉을 들어 올림
+// ============================================================
+function hipAbductionRig(ctx) {
+  const { scene, M, human, wpos, aim, resetBody, legFlat, arm, applyFist, setPath } = ctx;
+  const mach = new THREE.Group(); scene.add(mach);
+  const blk = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.45, metalness: 0.45 });
+  const blkE = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.4, metalness: 0.5 });
+  const org = new THREE.MeshStandardMaterial({ color: 0xfe6201, roughness: 0.45, metalness: 0.2 });
+  const PLAT = 0.14, LEAN = 9 * Math.PI / 180, ABD = 34 * Math.PI / 180;
+  const ang = (p) => ABD * p;
+  let H = V(0, 0, 0), A0 = V(0, 0, 0), padX = 0.3, FX = 0.6, lever = null, crank = null, G = {};
+  function body(p) {
+    const { B, len } = human;
+    resetBody(V(-0.03, (len.thigh + len.shin) * 0.985 + len.ankleH + PLAT + 0.012, 0));
+    const sp = wpos(B.spine_01), Ls = wpos(B.neck_01).distanceTo(sp);
+    aim(B.spine_01, B.neck_01, sp.clone().add(V(Math.sin(LEAN) * Ls, Math.cos(LEAN) * Ls, 0)));
+    const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk);
+    aim(B.neck_01, B.head, nk.clone().add(V(Math.sin(0.05), Math.cos(0.05)).multiplyScalar(hl)));
+    // 왼 다리: 발판을 딛고 섬
+    legFlat(-1, V(0.0, len.ankleH + PLAT, -0.11), V(1, 0, -0.08).normalize(), new THREE.Quaternion());
+    // 오른 다리: 엉덩이 관절을 축(앞뒤 x축)으로 옆으로 벌림, 무릎은 거의 펴고 발도 다리와 같이 기울어짐
+    const T = wpos(B.thigh_r), a = ang(p), q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -a);
+    const At = A0.clone().sub(T).applyQuaternion(q).add(T);
+    legFlat(1, At, V(1, 0, 0.06).applyQuaternion(q).normalize(), q);
+  }
+  function poseFull(p) { body(p); applyFist(); for (const s of [-1, 1]) arm(s, G[s], V(-0.2, -1, 0.7 * s).normalize()); }
+  return {
+    muscles: { glute: 1, oblique: 0.25, quad: 0.15 },
+    target: V(0.15, 1.02, 0), logoAt: V(-0.6, 0, 0.9),
+    views: { side: V(0.2, 1.4, 4.3), front: V(3.9, 1.8, 1.5), diag: V(-2.8, 1.9, 2.6), back: V(-3.9, 1.6, 0.4) },
+    fit() {
+      const { B, len } = human;
+      A0 = V(0.0, len.ankleH + PLAT, 0.11);
+      body(0);
+      H = wpos(B.thigh_r);
+      // 몸 앞면을 찾아 패드를 붙임
+      const meshes = []; human.root.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); meshes.push(o); } }); human.root.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster();
+      const hit = (from, dir) => { ray.set(from, dir); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.point : null; };
+      const pel = wpos(B.pelvis), padY = pel.y + 0.16;
+      let front = -9; for (const z of [-0.08, 0, 0.08]) for (const dy of [-0.08, 0, 0.1]) { const h = hit(V(pel.x + 1, padY + dy, z), V(-1, 0, 0)); if (h) front = Math.max(front, h.x); }
+      if (front < -1) front = pel.x + 0.15;
+      padX = front + 0.005; FX = padX + 0.2;
+      // 손잡이: 세로 손잡이를 어깨 앞 조금 위에서 잡음
+      const S = wpos(B.upperarm_r);
+      for (const s of [-1, 1]) G[s] = V(FX - 0.05, S.y + 0.02, 0.24 * s);
+      // ---- 바닥 프레임 + 발판 ----
+      const X0 = -0.5, X1 = FX + 0.5;
+      for (const s of [-1, 1]) tube(V(X0, 0.05, 0.34 * s), V(X1, 0.05, 0.34 * s), 0.09, blk, mach);
+      for (const x of [X0, FX, X1]) tube(V(x, 0.05, -0.34), V(x, 0.05, 0.34), 0.09, blk, mach);
+      for (const x of [X0 + 0.05, X1 - 0.05]) for (const s of [-1, 1]) { const f = box(0.12, 0.02, 0.12, M.rubber); f.position.set(x, 0.01, 0.4 * s); mach.add(f); }
+      const plat = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.04, 0.62, 2, 0.01), blkE); plat.position.set(-0.08, PLAT - 0.02, 0); plat.castShadow = plat.receiveShadow = true; mach.add(plat);
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const d = box(0.012, 0.004, 0.012, M.frameEdge); d.position.set(-0.36 + i * 0.07, PLAT + 0.001, -0.28 + j * 0.07); mach.add(d); }
+      for (const s of [-1, 1]) tube(V(-0.08, 0.06, 0.25 * s), V(-0.08, PLAT - 0.04, 0.25 * s), 0.06, blk, mach);
+      // ---- 세로 프레임 + 위 손잡이 (사다리 모양) ----
+      const TOPY = S.y + 0.42;
+      for (const s of [-1, 1]) {
+        tube(V(FX, 0.05, 0.12 * s), V(FX, TOPY, 0.12 * s), 0.07, blk, mach);
+        // 손잡이 고리: 프레임에서 앞으로 나와 세로로 쥐는 부분
+        const lo = G[s].clone().add(V(0, -0.22, 0)), hi = G[s].clone().add(V(0, 0.26, 0));
+        bent([V(FX, lo.y - 0.05, 0.12 * s), V(lo.x, lo.y - 0.05, lo.z), V(hi.x, hi.y, hi.z), V(FX, hi.y + 0.06, 0.12 * s)], 0.04, blk, mach);
+        tube(lo.clone().add(V(0, 0.02, 0)), hi.clone().add(V(0, -0.02, 0)), 0.042, M.rubber, mach);
+      }
+      for (const y of [TOPY - 0.3, TOPY]) tube(V(FX, y, -0.12), V(FX, y, 0.12), 0.06, blk, mach);
+      const back = box(0.03, 0.3, 0.26, blkE); back.position.set(FX + 0.02, padY + 0.25, 0); mach.add(back);
+      // ---- 앞 패드 두 개 (몸 앞에 기댐) ----
+      for (const s of [-1, 1]) {
+        const pd = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.36, 0.2, 3, 0.03), M.pad); pd.castShadow = true; pd.position.set(padX + 0.04, padY + 0.02, 0.115 * s); mach.add(pd);
+        const pb = box(0.02, 0.3, 0.16, blk); pb.position.set(padX + 0.09, padY + 0.02, 0.115 * s); mach.add(pb);
+        tube(V(padX + 0.09, padY, 0.115 * s), V(FX, padY, 0.12 * s), 0.05, blk, mach);
+      }
+      // ---- 움직이는 레버: 엉덩이 관절과 같은 높이·같은 옆 위치의 앞뒤 축 ----
+      //  축 → 바깥으로 → 아래(무릎 위 높이) → 뒤로 꺾여 다리 바깥 롤러 패드
+      const kneeY = wpos(B.calf_r).y, rollY = kneeY + 0.09;
+      let outZ = H.z + 0.08;
+      for (const dx of [-0.03, 0, 0.03]) { const h = hit(V(wpos(B.calf_r).x + dx, rollY, 1), V(0, 0, -1)); if (h) outZ = Math.max(outZ, h.z); }
+      const RR = 0.055, zR = outZ + RR + 0.004 - H.z;       // 축 기준 롤러 중심 옆 거리
+      const PX = padX + 0.02;                                 // 축 앞 위치 (패드 밑)
+      lever = new THREE.Group(); lever.position.set(PX, H.y, H.z); mach.add(lever);
+      const hub = cyl(0.05, 0.1, blkE, 'x'); lever.add(hub);
+      const dy = rollY - H.y, rx = wpos(B.calf_r).x - PX;
+      bent([V(0, 0, 0), V(0, 0, zR + 0.03), V(0, dy, zR + 0.03), V(rx + 0.04, dy, zR + 0.03)], 0.045, blk, lever);
+      const roll = cyl(RR, 0.22, M.pad, 'x'); roll.position.set(rx, dy, zR); lever.add(roll);
+      for (const sx of [-1, 1]) { const c = cyl(0.03, 0.012, M.chrome, 'x'); c.position.set(rx + 0.113 * sx, dy, zR); lever.add(c); }
+      // 축: 패드 밑에서 프레임 뒤까지
+      const shaft = cyl(0.025, FX + 0.22 - PX, M.chrome, 'x'); shaft.position.set((PX + FX + 0.22) / 2, H.y, H.z); mach.add(shaft);
+      for (const x of [FX - 0.02, FX + 0.06]) { const bh = cyl(0.045, 0.05, blkE, 'x'); bh.position.set(x, H.y, H.z); mach.add(bh); }
+      tube(V(FX, H.y, 0.12), V(FX, H.y, H.z), 0.06, blk, mach);
+      // 크랭크: 프레임 뒤에서 바깥으로 뻗고 끝에 원판 봉 (다리를 벌리면 들림)
+      crank = new THREE.Group(); crank.position.set(FX + 0.18, H.y, H.z); mach.add(crank);
+      const cr = box(0.06, 0.08, 0.5, org); cr.position.set(0, 0, 0.25); crank.add(cr);
+      for (const s of [-1, 1]) { const pl2 = box(0.012, 0.16, 0.22, org); pl2.position.set(0.04 * s, -0.04, 0.12); crank.add(pl2); }
+      const horn = cyl(0.025, 0.32, M.chrome, 'x'); horn.position.set(0.16, 0, 0.5); crank.add(horn);
+      const hcap = cyl(0.032, 0.03, M.rubber, 'x'); hcap.position.set(0.33, 0, 0.5); crank.add(hcap);
+      const plt = cyl(0.19, 0.04, M.plate, 'x'); plt.position.set(0.08, 0, 0.5); crank.add(plt);
+      // 크랭크 받침 (쉴 때 걸리는 고무 멈춤)
+      tube(V(FX + 0.18, 0.05, 0.42), V(FX + 0.18, H.y - 0.09, 0.42), 0.06, blk, mach);
+      
+      const stop = box(0.07, 0.04, 0.07, M.rubber); stop.position.set(FX + 0.18, H.y - 0.065, 0.42); mach.add(stop);
+      // 이동 경로: 오른 발목
+      setPath(Array.from({ length: 31 }, (_, i) => { const a = ang(i / 30), q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -a); return A0.clone().sub(H).applyQuaternion(q).add(H).add(V(-0.12, 0, 0.06)); }));
+      // ---- 검사 ----
+      const r = { rollThigh: 9, kneeStraight: 180, footClear: 9 };
+      for (const p of [0, 0.5, 1]) {
+        poseFull(p); this.poseMachine(p);
+        const T = wpos(B.thigh_r), K = wpos(B.calf_r), A = wpos(B.foot_r);
+        const rc = roll.getWorldPosition(new THREE.Vector3());
+        const dd = segDistG(rc.clone().add(V(-0.1, 0, 0)), rc.clone().add(V(0.1, 0, 0)), T, K);
+        r.rollThigh = Math.min(r.rollThigh, dd); r.kneeStraight = Math.min(r.kneeStraight, T.clone().sub(K).angleTo(A.clone().sub(K)) * 180 / Math.PI);
+        if (p > 0) r.footClear = Math.min(r.footClear, A.y - len.ankleH - PLAT);
+      }
+      for (const k in r) r[k] = +r[k].toFixed(3); human.abCheck = r;
+      body(0);
+    },
+    poseMachine(p) {
+      if (!lever) return;
+      lever.rotation.x = -ang(p); crank.rotation.x = -ang(p);
+    },
+    poseHuman: (p) => { poseFull(p); }
+  };
+}
+
 export function createHighRow(container) { return createStage(container, highRowRig); }
 export function createTBarRow(container) { return createStage(container, tBarRowRig); }
 export function createLateralRaise(container) { return createStage(container, lateralRaiseRig); }
@@ -2307,3 +2433,4 @@ export function createLegPress(container) { return createStage(container, legPre
 export function createShoulderPress(container) { return createStage(container, shoulderPressRig); }
 export function createPushdown(container) { return createStage(container, pushdownRig); }
 export function createAssistedPullup(container) { return createStage(container, assistedPullupRig); }
+export function createHipAbduction(container) { return createStage(container, hipAbductionRig); }
