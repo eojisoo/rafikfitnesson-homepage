@@ -189,6 +189,19 @@ function createStage(container, makeRig) {
     const Af = wpos(B['foot' + x]);
     aim(B['foot' + x], B['ball' + x], Af.clone().add(footDir.clone().multiplyScalar(len.foot)).setY(Math.max(Af.y - len.foot * 0.55, ankleTarget.y - len.ankleH + 0.02)));
   }
+  // 뼈의 월드 방향을 통째로 지정: 기본 자세의 (뼈 방향, 앞) → 새 (뼈 방향, 앞)
+  const frameQ = (a, f) => { const A = a.clone().normalize(), F = f.clone().sub(A.clone().multiplyScalar(f.dot(A))).normalize(), S = A.clone().cross(F); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(A, F, S)); };
+  function setWorldQ(bone, qw) { bone.parent.updateWorldMatrix(true, false); const pw = bone.parent.getWorldQuaternion(new THREE.Quaternion()); bone.quaternion.copy(pw.invert().multiply(qw)); bone.updateWorldMatrix(false, true); }
+  function orientBone(bone, axisW, frontW) { const r = human.restW.get(bone); const d = frameQ(axisW, frontW).multiply(frameQ(r.axis, V(1, 0, 0)).invert()); setWorldQ(bone, d.multiply(r.q.clone())); }
+  // 다리(비틀림 없음): 무릎뼈는 pole 쪽을 향하고, 발은 footQ(월드 회전)만큼 기본 자세에서 돌린 방향으로 고정
+  function legFlat(side, ankleTarget, pole, footQ) {
+    const { B, len } = human, x = side < 0 ? '_l' : '_r';
+    const T = wpos(B['thigh' + x]);
+    const K = ik(T, ankleTarget, len.thigh, len.shin, pole);
+    orientBone(B['thigh' + x], K.clone().sub(T), pole);
+    orientBone(B['calf' + x], ankleTarget.clone().sub(wpos(B['calf' + x])), pole);
+    setWorldQ(B['foot' + x], footQ.clone().multiply(human.restW.get(B['foot' + x]).q));
+  }
   // 팔: 어깨 → 팔꿈치 → 손(주먹이 G를 쥠). 팔꿈치가 몸통 안으로 들어가지 않게 바깥쪽 유지
   function arm(side, G, pole) {
     const { B, len } = human, x = side < 0 ? '_l' : '_r';
@@ -257,7 +270,7 @@ function createStage(container, makeRig) {
   }
   function applyFist() { for (const [b, ax, a] of human.fist) b.quaternion.copy(human.rest.get(b)).multiply(new THREE.Quaternion().setFromAxisAngle(ax, a)); }
 
-  const ctx = { THREE, V, M, scene, human, anat, wpos, aim, resetBody, moveBody, leg, arm, applyFist, setPath, tube, bent, cyl, box, plates, ik };
+  const ctx = { THREE, V, M, scene, human, anat, wpos, aim, resetBody, moveBody, leg, legFlat, arm, applyFist, setPath, tube, bent, cyl, box, plates, ik };
   const rig = makeRig(ctx);
   const lp = rig.logoAt || V(rig.target.x, 0, 1.05); logo.position.set(lp.x, 0.004, lp.z);
   for (const [k, v] of Object.entries(rig.muscles || {})) anat.uniforms.uAct.value[MUSCLE[k]] = v;
@@ -280,6 +293,9 @@ function createStage(container, makeRig) {
       thigh: d('thigh_l', 'calf_l'), shin: d('calf_l', 'foot_l'), ankleH: wpos(B.foot_l).y, foot: d('foot_l', 'ball_l')
     };
     Object.assign(human, { root, B, rest, len });
+    // 다리 뼈의 기본 자세 방향(월드): 뼈 방향 + 앞(+x) — 다리를 비틀림 없이 돌리는 데 사용
+    human.restW = new Map();
+    for (const x of ['_l', '_r']) for (const [b, c] of [['thigh', 'calf'], ['calf', 'foot'], ['foot', 'ball']]) { const bone = B[b + x]; human.restW.set(bone, { q: bone.getWorldQuaternion(new THREE.Quaternion()), axis: wpos(B[c + x]).sub(wpos(bone)).normalize() }); }
     setupFist();
     rig.fit();
     human.ready = true;
@@ -1596,7 +1612,7 @@ function seatedRowRig(ctx) {
 // 기구 11: 45° 레그 프레스 (원판식)
 // ============================================================
 function legPressRig(ctx) {
-  const { scene, M, human, wpos, aim, resetBody, leg, arm, applyFist, setPath } = ctx;
+  const { scene, M, human, wpos, aim, resetBody, legFlat, arm, applyFist, setPath } = ctx;
   const mach = new THREE.Group(); scene.add(mach);
   // 등받이: 바닥에서 30° (많이 눕힘) — 레일: 45°. 발판은 레일에 수직
   const BACK = 30 * Math.PI / 180;
@@ -1604,6 +1620,8 @@ function legPressRig(ctx) {
   const RAIL = 45 * Math.PI / 180, r = V(Math.cos(RAIL), Math.sin(RAIL));
   const footDir = V(-Math.sin(RAIL), Math.cos(RAIL));             // 발판 면을 따라 위쪽 (발끝 방향)
   const HIP = V(0, 0.5);
+  // 발 회전: 바닥에 선 발을 발판(레일에 수직) 위로 — 바닥(+y)이 -r, 앞(+x)이 발판 위쪽이 되게 z축으로 회전
+  const footQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.atan2(footDir.y, footDir.x));
   let a0 = V(0, 0), s1 = 0, H = V(0, 0), sled = null;
   const ankleAt = (p) => a0.clone().sub(r.clone().multiplyScalar(s1 * p));
   function body(p) {
@@ -1620,11 +1638,8 @@ function legPressRig(ctx) {
       const At = A.clone().setZ(0.17 * s);
       // 무릎은 엉덩이-발목 선의 위쪽(가슴 방향), 살짝 바깥으로
       const Ht = wpos(B['thigh' + x]), d = At.clone().sub(Ht);
-      const pole = V(-d.y, d.x, 0).normalize().add(V(0, 0, 0.25 * s)).normalize();
-      leg(s, At, pole);
-      // 발바닥은 발판에 평평하게 (발끝은 발판 면을 따라 위로)
-      const Af = wpos(B['foot' + x]);
-      aim(B['foot' + x], B['ball' + x], Af.clone().add(footDir.clone().multiplyScalar(len.foot)));
+      const pole = V(-d.y, d.x, 0).normalize().add(V(0, 0, 0.12 * s)).normalize();
+      legFlat(s, At, pole, footQ);
     }
   }
   function poseFull(p) {
