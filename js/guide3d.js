@@ -677,7 +677,8 @@ function lateralRaiseRig(ctx) {
   const SEAT = 0.5;
   const SCAP = 10 * Math.PI / 180;           // 살짝 앞쪽으로 드는 각도
   const TH0 = 6 * Math.PI / 180, TH1 = 82 * Math.PI / 180;
-  const REAR = 0.14, FRONT = 0.52;           // 회전 원통: 어깨 앞 14cm ~ 52cm
+  const REAR = 0.25, FRONT = 0.63;           // 회전 원통: 어깨 앞 25cm ~ 63cm (어깨·가슴과 겹치지 않게 사람은 조금 뒤에)
+  const DROP = 0.1;                          // 손잡이 레버 세로 부분: 팔 앞 10cm
   const OUT = 0.06;                          // 손잡이 레버는 팔 바깥 6cm (주먹 가운데를 지남)
   const LINK = 0.13;                         // 물방울 판: 회전축 → 연결봉 고리
   const mach = new THREE.Group(); scene.add(mach);
@@ -699,7 +700,7 @@ function lateralRaiseRig(ctx) {
     return { u, v, w: A[s].clone() };
   }
   const L = (s, th, a, b, c) => { const f = frame(s, th); return S[s].clone().add(f.u.multiplyScalar(a)).add(f.v.multiplyScalar(b)).add(f.w.multiplyScalar(c)); };
-  const grip = (s, th) => L(s, th, Lg, OUT, 0);
+  const grip = (s, th) => L(s, th, Lg, OUT, 0);   // 손잡이 가로 부분(사람 쪽으로 꺾인 L자) 가운데
   const linkAt = (s, th) => L(s, th, 0, LINK, FRONT + 0.03);
   // V자 레버(원판 레버): 기둥 앞 회전점 Hc에서 앞뒤 축(x)으로 돎
   const rotX = (e, a) => V(e.x, e.y * Math.cos(a) - e.z * Math.sin(a), e.y * Math.sin(a) + e.z * Math.cos(a));
@@ -769,11 +770,12 @@ function lateralRaiseRig(ctx) {
     // 뒤 끝 판 → 손잡이 레버 (원통 끝에서 아래로, 팔 바깥을 따라) → L자 꺾임
     const pR = L(s, th, 0, 0, REAR - 0.02), pRb = L(s, th, 0.15, OUT, REAR - 0.02);
     placeBar(o.plateR, pR, pRb, f.w);
-    const k1 = L(s, th, 0.32, OUT, 0.0), k2 = L(s, th, Lg + 0.07, OUT, 0), k3 = L(s, th, Lg + 0.07, OUT, 0.12);
-    placeRod(o.arm[0], pRb, k1); placeRod(o.arm[1], k1, k2); placeRod(o.arm[2], k2, k3);
-    placeRod(o.grip, L(s, th, Lg - 0.07, OUT, 0), L(s, th, Lg + 0.05, OUT, 0));
-    o.collar.position.copy(L(s, th, Lg - 0.1, OUT, 0)); o.collar.quaternion.setFromUnitVectors(V(0, 1, 0), f.u);
-    placeRod(o.cap, k3, L(s, th, Lg + 0.07, OUT, 0.14));
+    // 세로 부분은 팔 앞으로 내려오고, 아래 끝에서 사람 쪽(뒤)으로 꺾인 가로 손잡이를 주먹으로 쥠
+    const k1 = L(s, th, 0.3, OUT, DROP), k2 = L(s, th, Lg, OUT, DROP), k3 = L(s, th, Lg, OUT, -0.07);
+    placeRod(o.arm[0], pRb, k1); placeRod(o.arm[1], k1, k2.clone().add(f.u.clone().multiplyScalar(0.012))); placeRod(o.arm[2], k2, L(s, th, Lg, OUT, 0.05));
+    placeRod(o.grip, L(s, th, Lg, OUT, 0.05), k3);
+    o.collar.position.copy(L(s, th, Lg, OUT, 0.055)); o.collar.quaternion.setFromUnitVectors(V(0, 1, 0), f.w);
+    placeRod(o.cap, k3, L(s, th, Lg, OUT, -0.09));
     // 앞 끝 물방울 판 → 연결봉 → V자 레버
     const pF = L(s, th, 0, 0, FRONT + 0.03), Lk = linkAt(s, th);
     placeBar(o.plateF, pF, Lk.clone().add(f.v.clone().multiplyScalar(0.03)), f.w);
@@ -809,7 +811,7 @@ function lateralRaiseRig(ctx) {
     const th = TH0 + (TH1 - TH0) * p;
     poseBody(); applyFist();
     // 주먹 가운데가 손잡이 레버를 감싸도록 손 목표를 살짝 바깥으로
-    for (const s of [-1, 1]) { const f = frame(s, th); arm(s, L(s, th, Lg, OUT + 0.04, 0), f.w.clone().negate().add(V(0, -0.3, 0)).normalize()); }
+    for (const s of [-1, 1]) { const f = frame(s, th); arm(s, L(s, th, Lg - 0.01, OUT + 0.02, 0), f.w.clone().negate().add(V(0, -0.3, 0)).normalize()); }
   }
 
   function checkOverlap() {
@@ -822,7 +824,8 @@ function lateralRaiseRig(ctx) {
       for (const s of [-1, 1]) {
         const x = s < 0 ? '_l' : '_r';
         const sh = wpos(B['upperarm' + x]), el = wpos(B['lowerarm' + x]), wr = wpos(B['hand' + x]);
-        const segs = [[L(s, th, 0.15, OUT, REAR - 0.02), L(s, th, 0.32, OUT, 0)], [L(s, th, 0.32, OUT, 0), L(s, th, Lg - 0.1, OUT, 0)]];
+        const segs = [[L(s, th, 0.15, OUT, REAR - 0.02), L(s, th, 0.3, OUT, DROP)], [L(s, th, 0.3, OUT, DROP), L(s, th, Lg - 0.06, OUT, DROP)]];
+        r.platesBody = Math.min(r.platesBody, segDistG(L(s, th, 0, 0.11, REAR - 0.02), L(s, th, 0.15, OUT, REAR - 0.02), sh, el) - 0.05 - 0.04, segDistG(L(s, th, 0, 0.11, REAR - 0.02), L(s, th, 0.15, OUT, REAR - 0.02), s3, s3) - 0.18);
         for (const [a, b] of segs) {
           r.leverBody = Math.min(r.leverBody, segDistG(a, b, pel, s3) - 0.024 - 0.17);
           r.leverArm = Math.min(r.leverArm, segDistG(a, b, sh, el) - 0.024 - 0.05);
@@ -1724,7 +1727,21 @@ function legPressRig(ctx) {
       const bb = backC.clone().add(nB.clone().multiplyScalar(0.05)).add(tH.clone().multiplyScalar(0.15));
       tube(V(bb.x, Y0), bb, 0.07, M.frame, mach);
       // 옆 손잡이
-      for (const s of [-1, 1]) { tube(V(seatC.x + 0.06, seatC.y - 0.04, 0.27 * s), V(H.x + 0.02, H.y + 0.03, 0.34 * s), 0.035, M.frame, mach); const hg = cyl(0.02, 0.12, M.rubber, 'z'); hg.position.set(H.x + 0.02, H.y + 0.03, 0.34 * s); mach.add(hg); }
+      //  주먹을 쥔 손 안쪽(손가락이 감싼 고리 가운데)을 지나, 손가락 마디 줄 방향으로 손잡이를 세움 → 손잡이가 정확히 손에 쥐어짐
+      poseFull(0.5);
+      for (const s of [-1, 1]) {
+        const x = s < 0 ? '_l' : '_r', g = (n) => wpos(human.root.getObjectByName(n + x));
+        const c = g('middle_01').add(g('middle_02')).add(g('middle_03')).multiplyScalar(1 / 3);
+        const k = g('index_01').sub(g('pinky_01')).normalize();
+        const top = c.clone().add(k.clone().multiplyScalar(0.075)), bot = c.clone().sub(k.clone().multiplyScalar(0.075));
+        const lo = top.y < bot.y ? top : bot, hi = lo === top ? bot : top;
+        tube(lo, hi, 0.04, M.rubber, mach);
+        const cap = cyl(0.026, 0.015, M.chrome, 'y'); cap.position.copy(hi); cap.quaternion.setFromUnitVectors(V(0, 1, 0), hi.clone().sub(lo).normalize()); mach.add(cap);
+        // 받침: 의자 옆에서 손잡이 아래 끝까지
+        const base = V(seatC.x + 0.02, seatC.y - 0.05, lo.z);
+        tube(base, lo, 0.035, M.frame, mach);
+        tube(V(seatC.x + 0.02, seatC.y - 0.05, 0.18 * s), base, 0.035, M.frame, mach);
+      }
       // 이동 경로
       setPath(Array.from({ length: 31 }, (_, i) => ankleAt(i / 30).setZ(0.45)));
       // ---- 겹침·자세 검사 ----
