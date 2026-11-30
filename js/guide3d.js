@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // 사람 모델: MakeHuman(CC0)으로 만든 근육형 남성 + 게임엔진용 뼈대
 // 몸은 찰흙 질감, 정점마다 근육 번호(_MUSCLE)와 경계 가중치(_MW)가 들어 있어 운동별로 쓰는 근육만 색칠합니다.
@@ -254,16 +255,41 @@ function createStage(container, makeRig) {
         const q = new THREE.Quaternion(); bone.getWorldQuaternion(q);
         return w.applyQuaternion(q.invert()).normalize();
       };
-      for (const fn of ['index', 'middle', 'ring', 'pinky']) {
-        const b1 = g(fn + '_01' + sfx), b2 = g(fn + '_02' + sfx), b3 = g(fn + '_03' + sfx);
-        const a2 = curlAxis(b2, b3, palm);
-        plan.push([b1, curlAxis(b1, b2, palm), 1.45], [b2, a2, 1.6], [b3, a2, 1.2]);
+      // 꽉 쥔 주먹: 모델 손가락은 꽉 접으면 살이 찢어져 보여서, 네 손가락은 접어 숨기고 매끈한 주먹 덩어리를 손에 붙임
+      const side = fDir.clone().cross(palm).normalize(), H0 = wpos(hand);
+      const toW = (x, y, z) => H0.clone().add(fDir.clone().multiplyScalar(x)).add(palm.clone().multiplyScalar(y)).add(side.clone().multiplyScalar(z));
+      const fist = new THREE.Group(); hand.add(fist);
+      const hq = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const cap = (p0, p1, r) => {   // 두 점(손 좌표) 사이 둥근 캡슐
+        const A = toW(...p0), B2 = toW(...p1), d = B2.clone().sub(A);
+        const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, d.length()), 6, 14), clayMat); m.castShadow = true;
+        const wq = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize());
+        m.quaternion.copy(hq.clone().multiply(wq)); m.position.copy(hand.worldToLocal(A.clone().add(B2).multiplyScalar(0.5))); fist.add(m);
+      };
+      const rows = { index: 0.0118, middle: 0.0122, ring: 0.0115, pinky: 0.0098 }, kz = {};
+      let zMin = 9, zMax = -9, xMid = 0;
+      for (const fn in rows) {
+        const k = wpos(g(fn + '_01' + sfx)).sub(H0), x = k.dot(fDir), y = k.dot(palm), z = k.dot(side), r = rows[fn], f = fn === 'pinky' ? 0.82 : 1;
+        // 첫 마디: 손가락 뿌리 관절에서 손바닥 쪽으로 꺾여 내려감 / 둘째 마디: 손바닥 쪽으로 다시 꺾여 손목 방향으로
+        cap([x + 0.004, y + 0.002, z], [x + 0.006, y + 0.036 * f, z], r);
+        cap([x + 0.002, y + 0.04 * f, z], [x - 0.028 * f, y + 0.042 * f, z], r * 0.95);
+        zMin = Math.min(zMin, z); zMax = Math.max(zMax, z); xMid += x / 4; kz[fn] = [x, y, z];
       }
+      // 손가락 안쪽 빈 곳을 채우는 덩어리 (손바닥과 접힌 손가락 사이)
+      const fill = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.034, zMax - zMin + 0.012, 3, 0.012), clayMat); fill.castShadow = true;
+      fill.quaternion.copy(hq.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fDir, palm, side))));
+      fill.position.copy(hand.worldToLocal(toW(xMid - 0.018, 0.022, (zMin + zMax) / 2))); fist.add(fill);
+      human.fistMesh = human.fistMesh || {}; human.fistMesh[sfx] = fill;
+      // 엄지: 첫 관절에서 앞으로 나와 검지·중지 둘째 마디 위를 가로질러 덮음 (모델 엄지 끝 두 마디는 숨김)
+      { const t = wpos(g('thumb_02' + sfx)).sub(H0), tx = t.dot(fDir), ty = t.dot(palm), tz = t.dot(side);
+        const P1 = [tx + 0.022, Math.max(ty, 0.03) + 0.014, tz * 0.6 + kz.index[2] * 0.4], P2 = [kz.index[0] - 0.014, 0.054, (kz.index[2] + kz.middle[2]) / 2];
+        cap([tx, ty, tz], P1, 0.0125); cap(P1, P2, 0.0112); g('thumb_02' + sfx).scale.setScalar(0.001); }
+      for (const fn of ['index', 'middle', 'ring', 'pinky']) { const b1 = g(fn + '_01' + sfx); b1.scale.setScalar(0.001); }
       // 엄지: 손바닥 앞을 가로질러 검지·중지 위를 덮음
       const t1 = g('thumb_01' + sfx), t2 = g('thumb_02' + sfx), t3 = g('thumb_03' + sfx);
       const acrossT = palm.clone().multiplyScalar(0.7).add(tSide.clone().multiplyScalar(-0.7)).normalize();
       const ta = curlAxis(t2, t3, acrossT);
-      plan.push([t1, curlAxis(t1, t2, acrossT), 0.35], [t2, ta, 0.6], [t3, ta, 0.55]);
+      plan.push([t1, curlAxis(t1, t2, acrossT), 0.15]);
     }
     rest.forEach((q, b) => b.quaternion.copy(q)); root.updateWorldMatrix(true, true);
     human.fist = plan;
@@ -1738,7 +1764,7 @@ function legPressRig(ctx) {
       poseFull(0.5);
       for (const s of [-1, 1]) {
         const x = s < 0 ? '_l' : '_r', g = (n) => wpos(human.root.getObjectByName(n + x));
-        const c = g('middle_01').add(g('middle_02')).add(g('middle_03')).multiplyScalar(1 / 3);
+        const c = human.fistMesh[x].getWorldPosition(new THREE.Vector3());
         const k = g('index_01').sub(g('pinky_01')).normalize();
         const top = c.clone().add(k.clone().multiplyScalar(0.075)), bot = c.clone().sub(k.clone().multiplyScalar(0.075));
         const lo = top.y < bot.y ? top : bot, hi = lo === top ? bot : top;
@@ -1969,7 +1995,7 @@ function assistedPullupRig(ctx) {
       poseFull(0.5);
       for (const s of [-1, 1]) {
         const x = s < 0 ? '_l' : '_r', g = (n) => wpos(human.root.getObjectByName(n + x));
-        const c = g('middle_01').add(g('middle_02')).add(g('middle_03')).multiplyScalar(1 / 3);
+        const c = human.fistMesh[x].getWorldPosition(new THREE.Vector3());
         const k = g('index_01').sub(g('pinky_01')).normalize();
         const a = c.clone().add(k.clone().multiplyScalar(0.08)), b = c.clone().sub(k.clone().multiplyScalar(0.08));
         const outer = Math.abs(a.z) > Math.abs(b.z) ? a : b, inner = outer === a ? b : a;
