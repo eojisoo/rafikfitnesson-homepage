@@ -227,15 +227,30 @@ function createStage(container, makeRig) {
         }
         bone.quaternion.copy(r); bone.updateWorldMatrix(false, true); return best;
       };
+      // 손바닥 방향: (엄지 쪽 방향) × (손가락 방향), 오른손/왼손은 부호가 반대
+      const hand = g('hand' + sfx), fDir = wpos(g('middle_01' + sfx)).sub(wpos(hand)).normalize();
+      const tSide = wpos(g('index_01' + sfx)).sub(wpos(g('pinky_01' + sfx))).normalize();
+      const palm = (sfx === '_r' ? tSide.clone().cross(fDir) : fDir.clone().cross(tSide)).normalize();
+      // 혹시 부호가 반대면 엄지 위치로 바로잡기 (엄지는 손바닥 쪽에 있음)
+      if (wpos(g('thumb_03' + sfx)).sub(wpos(hand)).dot(palm) < -0.005) palm.negate();
+      human.palm = human.palm || {}; human.palm[sfx] = palm.clone();
+      // 마디마다: 그 마디가 손바닥 쪽으로 접히는 회전축을 뼈 자체 좌표로 변환
+      const curlAxis = (bone, child, toward) => {
+        const d = wpos(child).sub(wpos(bone)).normalize();
+        const w = d.clone().cross(toward).normalize();
+        const q = new THREE.Quaternion(); bone.getWorldQuaternion(q);
+        return w.applyQuaternion(q.invert()).normalize();
+      };
       for (const fn of ['index', 'middle', 'ring', 'pinky']) {
         const b1 = g(fn + '_01' + sfx), b2 = g(fn + '_02' + sfx), b3 = g(fn + '_03' + sfx);
-        const a2 = pick(b2, b3, inward);
-        plan.push([b1, pick(b1, b2, inward), 1.5], [b2, a2, 1.7], [b3, a2, 1.3]);
+        const a2 = curlAxis(b2, b3, palm);
+        plan.push([b1, curlAxis(b1, b2, palm), 1.45], [b2, a2, 1.6], [b3, a2, 1.2]);
       }
-      const t2 = g('thumb_02' + sfx), t3 = g('thumb_03' + sfx);
-      const across = wpos(g('middle_02' + sfx)).sub(wpos(t2)).normalize();
-      const ta = pick(t2, t3, across);
-      plan.push([t2, ta, 0.7], [t3, ta, 0.6]);
+      // 엄지: 손바닥 앞을 가로질러 검지·중지 위를 덮음
+      const t1 = g('thumb_01' + sfx), t2 = g('thumb_02' + sfx), t3 = g('thumb_03' + sfx);
+      const acrossT = palm.clone().multiplyScalar(0.7).add(tSide.clone().multiplyScalar(-0.7)).normalize();
+      const ta = curlAxis(t2, t3, acrossT);
+      plan.push([t1, curlAxis(t1, t2, acrossT), 0.35], [t2, ta, 0.6], [t3, ta, 0.55]);
     }
     rest.forEach((q, b) => b.quaternion.copy(q)); root.updateWorldMatrix(true, true);
     human.fist = plan;
@@ -1583,67 +1598,122 @@ function seatedRowRig(ctx) {
 function legPressRig(ctx) {
   const { scene, M, human, wpos, aim, resetBody, leg, arm, applyFist, setPath } = ctx;
   const mach = new THREE.Group(); scene.add(mach);
-  const BACK = 40 * Math.PI / 180;                               // 등받이: 수평에서 40°
+  // 등받이: 바닥에서 30° (많이 눕힘) — 레일: 45°. 발판은 레일에 수직
+  const BACK = 30 * Math.PI / 180;
   const tH = V(-Math.cos(BACK), Math.sin(BACK));                   // 엉덩이 → 머리 방향
   const RAIL = 45 * Math.PI / 180, r = V(Math.cos(RAIL), Math.sin(RAIL));
-  const HIP = V(0, 0.55);
-  let a0 = V(0, 0), sled = null, s1 = 0, footDir = V(-Math.sin(RAIL), Math.cos(RAIL));
+  const footDir = V(-Math.sin(RAIL), Math.cos(RAIL));             // 발판 면을 따라 위쪽 (발끝 방향)
+  const HIP = V(0, 0.5);
+  let a0 = V(0, 0), s1 = 0, H = V(0, 0), sled = null;
+  const ankleAt = (p) => a0.clone().sub(r.clone().multiplyScalar(s1 * p));
   function body(p) {
-    const { B } = human;
-    resetBody(HIP.clone().add(V(0, 0.02)));
-    aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(V(-0.5, 1, 0).normalize()));
+    const { B, len } = human;
+    resetBody(HIP.clone());
+    const pd = 122 * Math.PI / 180;
+    aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(V(Math.cos(pd), Math.sin(pd))));
     aim(B.spine_01, B.neck_01, wpos(B.spine_01).add(tH));
-    const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk);
-    aim(B.neck_01, B.head, nk.clone().add(V(-Math.cos(BACK + 0.35), Math.sin(BACK + 0.35)).multiplyScalar(hl)));
-    const A = a0.clone().sub(r.clone().multiplyScalar(s1 * p));
+    const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk), hd = BACK + 0.55;  // 고개는 살짝 들어 발판 쪽을 봄
+    aim(B.neck_01, B.head, nk.clone().add(V(-Math.cos(hd), Math.sin(hd)).multiplyScalar(hl)));
+    const A = ankleAt(p);
     for (const s of [-1, 1]) {
       const x = s < 0 ? '_l' : '_r';
-      leg(s, A.clone().setZ(0.16 * s), V(-0.2, 1, 0.3 * s).normalize());
+      const At = A.clone().setZ(0.17 * s);
+      // 무릎은 엉덩이-발목 선의 위쪽(가슴 방향), 살짝 바깥으로
+      const Ht = wpos(B['thigh' + x]), d = At.clone().sub(Ht);
+      const pole = V(-d.y, d.x, 0).normalize().add(V(0, 0, 0.25 * s)).normalize();
+      leg(s, At, pole);
+      // 발바닥은 발판에 평평하게 (발끝은 발판 면을 따라 위로)
       const Af = wpos(B['foot' + x]);
-      aim(B['foot' + x], B['ball' + x], Af.clone().add(footDir.clone().multiplyScalar(human.len.foot)));   // 발바닥은 발판에 평평하게
+      aim(B['foot' + x], B['ball' + x], Af.clone().add(footDir.clone().multiplyScalar(len.foot)));
     }
   }
-  function poseFull(p) { body(p); applyFist(); const { B } = human; const hp = wpos(B.thigh_r); for (const s of [-1, 1]) arm(s, V(hp.x + 0.05, hp.y + 0.02, 0.33 * s), V(0.2, -1, 0.5 * s).normalize()); }
+  function poseFull(p) {
+    body(p); applyFist();
+    const { B } = human; const hp = wpos(B.thigh_r);
+    for (const s of [-1, 1]) arm(s, V(hp.x + 0.02, hp.y + 0.03, 0.34 * s), V(0.1, -1, 0.6 * s).normalize());
+  }
+  // 무릎 각도(도)
+  function kneeDeg(x) { const { B } = human; const T = wpos(B['thigh' + x]), K = wpos(B['calf' + x]), A = wpos(B['foot' + x]); return T.sub(K).angleTo(A.sub(K)) * 180 / Math.PI; }
   return {
     muscles: { quad: 1, glute: 0.8, ham: 0.4, calf: 0.25 },
-    target: V(0.25, 0.8, 0), logoAt: V(-0.4, 0, 1.0),
-    views: { side: V(0.3, 1.3, 3.9), front: V(3.3, 1.7, 1.4), diag: V(2.3, 1.9, 2.8), back: V(-3.0, 1.7, 1.2) },
+    target: V(0.15, 0.85, 0), logoAt: V(-0.5, 0, 1.0),
+    views: { side: V(0.3, 1.5, 3.9), front: V(3.3, 1.8, 1.6), diag: V(2.0, 2.0, 3.0), back: V(-3.0, 1.9, 1.4) },
     fit() {
       const { B, len } = human;
-      const L = len.thigh + len.shin;
-      // 다 폈을 때: 엉덩이에서 레일 방향과 비슷하게 다리 길이 93% 지점 / 내렸을 때: 무릎이 약 90°
       body(0);
-      const H = wpos(B.thigh_r);
-      const dirA = V(Math.cos(38 * Math.PI / 180), Math.sin(38 * Math.PI / 180));
-      a0 = H.clone().add(dirA.multiplyScalar(L * 0.93)).setZ(0);
-      // 무릎 90°가 되는 거리까지 레일을 따라 내려옴
-      const target = Math.sqrt(len.thigh ** 2 + len.shin ** 2) * 0.98;
-      s1 = 0; for (let k = 0; k < 400; k++) { const A = a0.clone().sub(r.clone().multiplyScalar(s1)); if (A.distanceTo(V(H.x, H.y)) <= target) break; s1 += 0.002; }
-      // 기구: 바닥 프레임, 레일, 썰매(발판+원판 봉), 의자·등받이, 손잡이
-      tube(V(-0.8, 0.04), V(1.7, 0.04), 0.08, M.frame, mach); tube(V(-0.8, 0.04, -0.4), V(-0.8, 0.04, 0.4), 0.08, M.frame, mach); tube(V(1.7, 0.04, -0.4), V(1.7, 0.04, 0.4), 0.08, M.frame, mach);
-      const railStart = a0.clone().sub(r.clone().multiplyScalar(s1 + 0.45)).add(V(0.12, -0.25));
-      for (const s of [-1, 1]) { const rs = railStart.clone().setZ(0.32 * s); tube(rs, rs.clone().add(r.clone().multiplyScalar(1.75)), 0.07, M.chrome, mach); tube(V(rs.x, 0.04, rs.z), rs, 0.07, M.frame, mach); const re = rs.clone().add(r.clone().multiplyScalar(1.75)); tube(V(re.x, 0.04, re.z), re, 0.08, M.frame, mach); }
-      sled = new THREE.Group(); scene.add(sled);
-      const plate = box(0.05, 0.62, 0.62, M.frameEdge); plate.rotation.z = -RAIL + Math.PI / 2 - Math.PI / 2 + RAIL - RAIL; plate.quaternion.setFromUnitVectors(V(1, 0, 0), r); sled.add(plate);
-      const grip = box(0.02, 0.6, 0.6, M.rubber); grip.position.copy(r.clone().multiplyScalar(-0.03)); grip.quaternion.setFromUnitVectors(V(1, 0, 0), r); sled.add(grip);
+      H = wpos(B.thigh_r).setZ(0);
+      const L = len.thigh + len.shin;
+      // 다 폈을 때: 엉덩이에서 62° 위쪽, 다리 길이 98.5% (무릎 약 160°, 완전히 잠그지 않음)
+      const th0 = 62 * Math.PI / 180;
+      a0 = H.clone().add(V(Math.cos(th0), Math.sin(th0)).multiplyScalar(L * 0.985));
+      // 내렸을 때: 무릎 약 95°가 되는 거리까지 레일을 따라 내려옴
+      const K1 = 95 * Math.PI / 180, target = Math.sqrt(len.thigh ** 2 + len.shin ** 2 - 2 * len.thigh * len.shin * Math.cos(K1));
+      s1 = 0; for (let k = 0; k < 600; k++) { if (ankleAt(1).distanceTo(H) <= target) break; s1 += 0.002; }
+      // ---- 기구 ----
+      const T = 0.075, Y0 = 0.04;
+      // 바닥 프레임
+      tube(V(-1.0, Y0, -0.42), V(-1.0, Y0, 0.42), T, M.frame, mach);
+      for (const s of [-1, 1]) tube(V(-1.0, Y0, 0.42 * s), V(a0.x + 0.75, Y0, 0.42 * s), T, M.frame, mach);
+      tube(V(a0.x + 0.75, Y0, -0.42), V(a0.x + 0.75, Y0, 0.42), T, M.frame, mach);
+      // 레일: 발판 썰매 아래쪽(발판 뒤)으로 45°
+      const sledOff = len.ankleH + 0.035;                              // 발목 → 발판 가운데
+      const railLo = ankleAt(1).add(r.clone().multiplyScalar(sledOff + 0.12)).add(footDir.clone().multiplyScalar(-0.28)).sub(r.clone().multiplyScalar(0.3));
+      const railHi = railLo.clone().add(r.clone().multiplyScalar(s1 + 0.85));
       for (const s of [-1, 1]) {
-        const car = box(0.5, 0.06, 0.06, M.frame); car.position.copy(r.clone().multiplyScalar(0.05)).add(V(0, -0.2, 0.32 * s)); car.quaternion.setFromUnitVectors(V(1, 0, 0), r); sled.add(car);
-        const horn = cyl(0.026, 0.25, M.chrome, 'z'); horn.position.set(0.1, -0.05, (0.36 + 0.12) * s); sled.add(horn);
-        for (let i = 0; i < 2; i++) { const pl = cyl(i ? 0.19 : 0.225, 0.045, M.plate, 'z'); pl.position.set(0.1, -0.05, (0.42 + i * 0.05) * s); sled.add(pl); }
+        const lo = railLo.clone().setZ(0.3 * s), hi = railHi.clone().setZ(0.3 * s);
+        tube(lo, hi, 0.06, M.chrome, mach);
+        tube(V(lo.x, Y0, lo.z), lo, T, M.frame, mach);
+        tube(V(hi.x, Y0, hi.z), hi, T, M.frame, mach);
+        tube(V(lo.x, 0.3, lo.z), V(hi.x, 0.3, hi.z), 0.06, M.frame, mach);
       }
-      const seat = box(0.45, 0.08, 0.4, M.pad); seat.position.set(HIP.x + 0.05, HIP.y - 0.13, 0); seat.rotation.z = -0.25; mach.add(seat);
-      const back = box(0.75, 0.08, 0.4, M.pad); back.position.copy(HIP.clone().add(tH.clone().multiplyScalar(0.42)).add(V(Math.sin(BACK) * -0.13, -Math.cos(BACK) * 0.13))); back.rotation.z = Math.PI - BACK; mach.add(back);
-      tube(V(HIP.x, 0.04), V(HIP.x, HIP.y - 0.17), 0.08, M.frame, mach);
-      const bb = HIP.clone().add(tH.clone().multiplyScalar(0.55)).add(V(Math.sin(BACK) * -0.2, -Math.cos(BACK) * 0.2));
-      tube(V(bb.x, 0.04), bb, 0.07, M.frame, mach);
-      for (const s of [-1, 1]) { tube(V(HIP.x + 0.05, HIP.y - 0.15, 0.3 * s), V(HIP.x + 0.05, HIP.y + 0.05, 0.33 * s), 0.035, M.frame, mach); }
-      setPath(Array.from({ length: 31 }, (_, i) => a0.clone().sub(r.clone().multiplyScalar(s1 * i / 30)).setZ(0.4)));
-      const res = { kneesPlate: 9, kneesChest: 9 };
-      for (const p of [0, 0.5, 1]) { poseFull(p); const A = a0.clone().sub(r.clone().multiplyScalar(s1 * p)); for (const x of ['_l', '_r']) { const kn = wpos(B['calf' + x]); res.kneesPlate = Math.min(res.kneesPlate, (A.clone().add(r.clone().multiplyScalar(0.06))).clone().sub(kn).dot(r)); const s3 = wpos(B.spine_03); res.kneesChest = Math.min(res.kneesChest, kn.distanceTo(s3) - 0.25); } }
-      for (const k in res) res[k] = +res[k].toFixed(3); human.lpressCheck = res;
-      if (Object.values(res).some((v) => v < 0)) console.warn('레그 프레스: 겹치는 부분이 있어요', res);
+      // 썰매: 발판 + 고무 + 레일 위 받침 + 원판 봉
+      sled = new THREE.Group(); scene.add(sled);
+      const q = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), r);
+      const plate = box(0.05, 0.62, 0.6, M.frameEdge); plate.quaternion.copy(q); sled.add(plate);
+      const grip = box(0.02, 0.58, 0.56, M.rubber); grip.position.copy(r.clone().multiplyScalar(-0.035)); grip.quaternion.copy(q); sled.add(grip);
+      const back = footDir.clone().multiplyScalar(-0.28).add(r.clone().multiplyScalar(0.12));   // 발판 아래쪽 뒤 = 레일 위
+      for (const s of [-1, 1]) {
+        const car = box(0.5, 0.07, 0.07, M.frame); car.quaternion.copy(q); car.position.copy(back).add(r.clone().multiplyScalar(0.0)).setZ(0.3 * s); sled.add(car);
+        const arm2 = box(0.06, 0.3, 0.05, M.frame); arm2.quaternion.copy(q); arm2.position.copy(footDir.clone().multiplyScalar(-0.15).add(r.clone().multiplyScalar(0.07))).setZ(0.28 * s); sled.add(arm2);
+        const horn = cyl(0.026, 0.28, M.chrome, 'z'); horn.position.copy(back).add(r.clone().multiplyScalar(0.06)).setZ(0.47 * s); sled.add(horn);
+        for (let i = 0; i < 2; i++) { const pl = cyl(i ? 0.19 : 0.225, 0.045, M.plate, 'z'); pl.position.copy(back).add(r.clone().multiplyScalar(0.06)).setZ((0.42 + i * 0.05) * s); sled.add(pl); }
+      }
+      // 의자(엉덩이 밑) + 등받이(30°) — 몸 뒤쪽 표면에 맞춤
+      const nB = V(-Math.sin(BACK), -Math.cos(BACK));                  // 등받이 면에서 몸 반대쪽(아래) 방향
+      const sp2 = wpos(B.spine_02).setZ(0);
+      const backC = sp2.clone().add(nB.clone().multiplyScalar(0.15)).add(tH.clone().multiplyScalar(-0.05));
+      const bk = box(0.8, 0.08, 0.42, M.pad); bk.position.copy(backC); bk.rotation.z = -BACK + Math.PI; mach.add(bk);
+      const seatC = H.clone().add(V(-0.04, -0.14));
+      const seat = box(0.42, 0.08, 0.42, M.pad); seat.position.copy(seatC); seat.rotation.z = -0.2; mach.add(seat);
+      tube(V(seatC.x, Y0), V(seatC.x, seatC.y - 0.05), 0.08, M.frame, mach);
+      const bb = backC.clone().add(nB.clone().multiplyScalar(0.05)).add(tH.clone().multiplyScalar(0.15));
+      tube(V(bb.x, Y0), bb, 0.07, M.frame, mach);
+      // 옆 손잡이
+      for (const s of [-1, 1]) { tube(V(seatC.x + 0.06, seatC.y - 0.04, 0.27 * s), V(H.x + 0.02, H.y + 0.03, 0.34 * s), 0.035, M.frame, mach); const hg = cyl(0.02, 0.12, M.rubber, 'z'); hg.position.set(H.x + 0.02, H.y + 0.03, 0.34 * s); mach.add(hg); }
+      // 이동 경로
+      setPath(Array.from({ length: 31 }, (_, i) => ankleAt(i / 30).setZ(0.45)));
+      // ---- 겹침·자세 검사 ----
+      const res = { kneeTop: 0, kneeBottom: 0, ankleTop: 0, ankleBottom: 0, kneesChest: 9, soleGap: 9 };
+      for (const p of [0, 0.5, 1]) {
+        poseFull(p); this.poseMachine(p);
+        const A = ankleAt(p);
+        for (const x of ['_l', '_r']) {
+          const kn = wpos(B['calf' + x]), s3 = wpos(B.spine_03);
+          res.kneesChest = Math.min(res.kneesChest, kn.distanceTo(s3) - 0.25);
+          // 정강이-발 각도 (90 = 중립)
+          const ank = wpos(B['foot' + x]), ball = wpos(B['ball' + x]);
+          const ang = kn.clone().sub(ank).angleTo(ball.clone().sub(ank)) * 180 / Math.PI;
+          if (p === 0) { res.kneeTop = +kneeDeg(x).toFixed(0); res.ankleTop = +ang.toFixed(0); }
+          if (p === 1) { res.kneeBottom = +kneeDeg(x).toFixed(0); res.ankleBottom = +ang.toFixed(0); }
+        }
+        const face = A.clone().add(r.clone().multiplyScalar(sledOff - 0.045));
+        res.soleGap = Math.min(res.soleGap, face.clone().sub(A).dot(r) - len.ankleH * 0.9);
+      }
+      res.kneesChest = +res.kneesChest.toFixed(3); res.soleGap = +res.soleGap.toFixed(3);
+      human.lpressCheck = res;
+      if (res.kneesChest < 0) console.warn('레그 프레스: 겹치는 부분이 있어요', res);
     },
-    poseMachine(p) { if (sled) { const A = a0.clone().sub(r.clone().multiplyScalar(s1 * p)); sled.position.copy(A.clone().add(r.clone().multiplyScalar(0.1)).add(footDir.clone().multiplyScalar(0.06))); } },
+    poseMachine(p) { if (sled) sled.position.copy(ankleAt(p).add(r.clone().multiplyScalar(human.len.ankleH + 0.035)).add(footDir.clone().multiplyScalar(0.07))); },
     poseHuman: (p) => { poseFull(p); }
   };
 }
