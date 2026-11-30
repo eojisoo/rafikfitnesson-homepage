@@ -1747,55 +1747,119 @@ function chestPressRig(ctx) {
 // 기구 10: 시티드 케이블 로우 (V 손잡이)
 // ============================================================
 function seatedRowRig(ctx) {
-  const { scene, M, human, wpos, arm, applyFist, setPath } = ctx;
+  const { scene, M, human, wpos, aim, resetBody, legFlat, arm, applyFist, setPath } = ctx;
   const mach = new THREE.Group(); scene.add(mach);
-  const SEAT = 0.42, PLATE_X = 0.62, COLX = 1.0, PUL = V(0.78, 0.36);
+  // 멀티 스테이션 케이블 타워 + 낮은 긴 벤치 + 기울어진 발판 (사진 기준) — 기구 색은 검정
+  const blk = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.42, metalness: 0.5 });
+  const blkE = new THREE.MeshStandardMaterial({ color: 0x2c2f31, roughness: 0.35, metalness: 0.6 });
+  const SEAT = 0.42, HIP = V(-0.12, SEAT + 0.085, 0), BEAM = 0.2;
+  const PLT = 62 * Math.PI / 180, u = V(Math.cos(PLT), Math.sin(PLT)), n = V(-Math.sin(PLT), Math.cos(PLT));   // 발판: u = 면을 따라 위, n = 사람 쪽 법선
+  const PL = 0.44, S_ANK = 0.11;                                   // 발판 길이, 발판 아래 끝 → 발목 위치(면 방향)
+  const footQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), PLT);
+  let P0 = V(0.5, 0.26), ANK = V(0.6, 0.4), PUL = V(0.95, 0.92), TOWX = 1.65, TOP = 2.2;
   let h0 = V(0, 0), h1 = V(0, 0), handle = null, cable = null, cable2 = null, stack = null, d0 = 0;
+  const PR = 0.06;                                                 // 도르래 반지름
   const lean = (p) => (-14 + 18 * p) * Math.PI / 180;          // 시작 앞으로 14° → 끝 뒤로 4°
-  const body = (p) => seatedPose(ctx, V(-0.1, SEAT + 0.085, 0), lean(p), (s) => V(PLATE_X - 0.08, 0.3 + human.len.ankleH * 0.5, 0.13 * s), (s) => V(0.2, 1, 0.2 * s).normalize());
+  function body(p) {
+    const { B } = human;
+    resetBody(HIP.clone());
+    const sp = wpos(B.spine_01), Ls = wpos(B.neck_01).distanceTo(sp), lb = lean(p);
+    aim(B.spine_01, B.neck_01, sp.clone().add(V(-Math.sin(lb) * Ls, Math.cos(lb) * Ls, 0)));
+    const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk);
+    aim(B.neck_01, B.head, nk.clone().add(V(0, 1, 0).multiplyScalar(hl)));
+    for (const s of [-1, 1]) legFlat(s, ANK.clone().setZ(0.12 * s), V(0.35, 1, 0.12 * s).normalize(), footQ);
+  }
   const hAt = (p) => h0.clone().lerp(h1, p);
-  function poseFull(p) { body(p); applyFist(); const h = hAt(p); for (const s of [-1, 1]) arm(s, V(h.x, h.y, 0.055 * s), V(-1, -0.15, 0.25 * s).normalize()); }
+  const cableEnd = (h) => { const d = h.clone().sub(PUL).setZ(0).normalize(); return PUL.clone().add(V(-d.y, d.x).multiplyScalar(d.x < 0 ? -PR : PR)); };   // 도르래 바퀴 아래쪽 접선 근처
+  function poseFull(p) { body(p); applyFist(); const h = hAt(p); for (const s of [-1, 1]) arm(s, V(h.x, h.y, 0.055 * s), V(-1, -0.25, 0.3 * s).normalize()); }
   return {
     muscles: { midback: 1, lats: 0.9, biceps: 0.55, drear: 0.5 },
-    target: V(0.25, 0.85, 0), logoAt: V(-0.3, 0, 0.9),
-    views: { side: V(0.25, 1.25, 3.6), front: V(2.9, 1.6, 1.6), diag: V(-1.9, 1.7, 2.6), back: V(-3.0, 1.5, 1.0) },
+    target: V(0.4, 0.85, 0), logoAt: V(-0.4, 0, 0.9),
+    views: { side: V(0.4, 1.3, 4.3), front: V(3.6, 1.7, 1.9), diag: V(-2.0, 1.8, 3.0), back: V(-3.2, 1.6, 1.1) },
     fit() {
       const { B, len } = human;
+      // 발목 위치: 엉덩이에서 다리 길이 94% (무릎 살짝 굽힘), 발판 아래 끝은 빔 위
+      resetBody(HIP.clone());
+      const T = wpos(B.thigh_r), A = len.ankleH, D = (len.thigh + len.shin) * 0.94;
+      const ay = BEAM + 0.07 + u.y * S_ANK + n.y * A;
+      ANK = V(T.x + Math.sqrt(D * D - (T.y - ay) * (T.y - ay)), ay);
+      P0 = ANK.clone().sub(u.clone().multiplyScalar(S_ANK)).sub(n.clone().multiplyScalar(A));     // 발판 면 아래 끝(가운데)
+      const PT = P0.clone().add(u.clone().multiplyScalar(PL));                                    // 발판 위 끝
+      PUL = V(PT.x + 0.2, PT.y + 0.32);
       body(0);
-      const S = wpos(B.upperarm_r), reach = (len.upper + len.fore + len.palm) * 0.96;
-      h0 = V(S.x + Math.sqrt(reach * reach - 0.2 * 0.2 - 0.12 * 0.12), S.y - 0.2);
+      const S = wpos(B.upperarm_r), reach = (len.upper + len.fore + len.palm) * 0.95;
+      const dS = PUL.clone().sub(S).setZ(0).normalize();
+      h0 = V(S.x + dS.x * reach, S.y + dS.y * reach);                // 팔이 도르래 쪽을 향해 쭉 뻗음
       body(1);
       const pel = wpos(B.pelvis);
-      h1 = V(pel.x + 0.2, pel.y + 0.22);                        // 배꼽 앞
+      h1 = V(pel.x + 0.21, pel.y + 0.24);                        // 배꼽 앞
       body(0);
-      // 의자·발판·기둥
-      const seat = box(0.9, 0.08, 0.3, M.pad); seat.position.set(-0.25, SEAT - 0.04, 0); mach.add(seat);
-      tube(V(-0.6, 0.04), V(-0.6, SEAT - 0.08), 0.07, M.frame, mach); tube(V(0.1, 0.04), V(0.1, SEAT - 0.08), 0.07, M.frame, mach);
-      tube(V(-0.7, 0.04), V(COLX, 0.04), 0.08, M.frame, mach);
-      const fp = box(0.05, 0.36, 0.46, M.rubber); fp.position.set(PLATE_X, 0.3, 0); fp.rotation.z = 0.35; mach.add(fp);
-      tube(V(PLATE_X + 0.05, 0.04), V(PLATE_X - 0.02, 0.2), 0.06, M.frame, mach);
-      for (const s of [-1, 1]) tube(V(COLX, 0.04, 0.18 * s), V(COLX, 2.0, 0.18 * s), 0.075, M.frame, mach);
-      tube(V(COLX, 2.0, -0.18), V(COLX, 2.0, 0.18), 0.075, M.frame, mach);
-      stack = weightStack(mach, M, COLX - 0.1);
-      const pw = cyl(0.05, 0.04, M.frameEdge, 'z'); pw.position.copy(PUL); mach.add(pw);
-      tube(V(PUL.x, 0.04), V(PUL.x, PUL.y), 0.05, M.frame, mach);
+      // ---- 벤치: 길고 낮은 패드 + 앞뒤 받침 ----
+      const BX0 = -1.25, BX1 = P0.x - 0.12;
+      const seat = new THREE.Mesh(new RoundedBoxGeometry(BX1 - BX0, 0.075, 0.32, 3, 0.025), M.pad); seat.castShadow = true; seat.position.set((BX0 + BX1) / 2, SEAT - 0.0375, 0); mach.add(seat);
+      const sb = box(BX1 - BX0 - 0.06, 0.03, 0.26, blk); sb.position.set((BX0 + BX1) / 2, SEAT - 0.09, 0); mach.add(sb);
+      for (const s of [-1, 1]) tube(V(BX0 + 0.12, SEAT - 0.1, 0.11 * s), V(BX0 + 0.04, 0.02, 0.13 * s), 0.06, blk, mach);   // 뒤 다리
+      tube(V(BX0 + 0.04, 0.03, -0.16), V(BX0 + 0.04, 0.03, 0.16), 0.05, blk, mach);
+      tube(V(BX0 + 0.12, BEAM), V(TOWX, BEAM), 0.09, blk, mach);                                  // 바닥 쪽 긴 빔 (벤치 아래 → 타워)
+      tube(V(BX0 + 0.12, BEAM), V(BX0 + 0.12, SEAT - 0.1), 0.06, blk, mach);
+      tube(V(BX1 - 0.15, BEAM), V(BX1 - 0.15, SEAT - 0.1), 0.07, blk, mach);
+      // ---- 발판 받침 판 (구멍 뚫린 옆판) + 발판 ----
+      const PX = PUL.x;
+      const sh = new THREE.Shape();
+      const b0 = P0.clone().add(n.clone().multiplyScalar(-0.04));
+      sh.moveTo(b0.x - 0.04, BEAM + 0.04); sh.lineTo(PX + 0.04, BEAM + 0.04); sh.lineTo(PX + 0.04, PUL.y - 0.16); sh.lineTo(PX - 0.06, PUL.y - 0.16);
+      const tb = PT.clone().add(n.clone().multiplyScalar(-0.04)); sh.lineTo(tb.x + 0.02, tb.y - 0.04); sh.lineTo(b0.x, b0.y);
+      sh.closePath();
+      for (let i = 0; i < 4; i++) { const t = (i + 0.7) / 4.4, cx = b0.x + 0.1 + t * (PX - b0.x - 0.1), cy = BEAM + 0.12 + (i % 2) * 0.03 + t * 0.06; const hpth = new THREE.Path(); hpth.absellipse(cx, cy, 0.03, 0.045, 0, Math.PI * 2, false, 0); sh.holes.push(hpth); }
+      const fork = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 24 }), blk);
+      fork.position.z = -0.015; fork.castShadow = true; mach.add(fork);
+      const fp = new THREE.Mesh(new RoundedBoxGeometry(0.035, PL, 0.52, 2, 0.01), blk); fp.castShadow = true;
+      fp.position.copy(P0.clone().add(u.clone().multiplyScalar(PL / 2)).add(n.clone().multiplyScalar(-0.018))); fp.rotation.z = PLT - Math.PI / 2; mach.add(fp);
+      const tr = box(0.004, PL - 0.04, 0.48, M.rubber); tr.position.copy(P0.clone().add(u.clone().multiplyScalar(PL / 2)).add(n.clone().multiplyScalar(0.001))); tr.rotation.z = PLT - Math.PI / 2; mach.add(tr);
+      for (let i = 0; i < 7; i++) { const g = box(0.006, 0.008, 0.46, blkE); g.position.copy(P0.clone().add(u.clone().multiplyScalar(0.05 + i * 0.056)).add(n.clone().multiplyScalar(0.004))); g.rotation.z = PLT - Math.PI / 2; mach.add(g); }
+      // ---- 도르래 기둥: 발판 뒤에서 위로, 꼭대기에 둥근 도르래 덮개 ----
+      tube(V(PX, BEAM), V(PX, PUL.y), 0.085, blk, mach);
+      for (const s of [-1, 1]) { const cv = cyl(0.085, 0.012, blkE, 'z'); cv.position.set(PUL.x, PUL.y, 0.035 * s); mach.add(cv); }
+      const wh = cyl(PR, 0.03, M.chrome, 'z'); wh.position.set(PUL.x, PUL.y, 0); mach.add(wh);
+      const ax = cyl(0.014, 0.1, M.chrome, 'z'); ax.position.set(PUL.x, PUL.y, 0); mach.add(ax);
+      // 손잡이 걸이 (기둥 앞 작은 받침)
+      const tray = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.02, 0.22, 2, 0.008), blk); tray.position.set(PX - 0.1, PUL.y - 0.2, 0); tray.rotation.z = -0.12; mach.add(tray);
+      // ---- 케이블 타워: 기둥 4개 + 위 아치 + 무게 스택 ----
+      const TX0 = TOWX, TX1 = TOWX + 0.62, TZ = 0.42;
+      for (const x of [TX0, TX1]) for (const s of [-1, 1]) tube(V(x, 0.02, TZ * s), V(x, TOP, TZ * s), 0.09, blk, mach);
+      for (const s of [-1, 1]) { tube(V(TX0, 0.04, TZ * s), V(TX1, 0.04, TZ * s), 0.08, blk, mach); tube(V(TX0 - 0.06, TOP + 0.03, TZ * s), V(TX1 + 0.06, TOP + 0.03, TZ * s), 0.08, blk, mach); }
+      for (const x of [TX0, TX1]) { tube(V(x, 0.04, -TZ), V(x, 0.04, TZ), 0.08, blk, mach); tube(V(x, TOP + 0.03, -TZ - 0.06), V(x, TOP + 0.03, TZ + 0.06), 0.08, blk, mach); }
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(TX1 - TX0 + 0.26, 0.05, 2 * TZ + 0.26, 2, 0.02), blkE); cap.position.set((TX0 + TX1) / 2, TOP + 0.1, 0); mach.add(cap);
+      const SX = TX0 + 0.16;
+      stack = weightStack(mach, M, SX);
+      for (const s of [-1, 1]) { const st2 = weightStack(mach, M, TX0 + 0.42, 0.25 * s); st2.position.y = 0; }   // 옆 스테이션 스택 (안 움직임)
+      for (const s of [-1, 1]) tube(V(SX, 1.52, 0.09 * s), V(SX, TOP, 0.09 * s), 0.025, M.chrome, mach);
+      const tp = cyl(PR, 0.03, M.chrome, 'z'); tp.position.set(SX, TOP - 0.05, 0); mach.add(tp);
+      const tp2 = cyl(PR, 0.03, M.chrome, 'z'); tp2.position.set(TX0 - 0.02, TOP - 0.05, 0); mach.add(tp2);
+      // ---- 케이블: 도르래 꼭대기 → 타워 위 도르래 → 스택 ----
+      const cm = cableMat();
+      const fixedC = mkPlaceRod(scene, 0.004, cm); placeRodBetween(fixedC, V(PUL.x, PUL.y + PR, 0), V(TX0 - 0.02 - PR * 0.7, TOP - 0.05 + PR * 0.7, 0));
+      const topC = mkPlaceRod(scene, 0.004, cm); placeRodBetween(topC, V(TX0 - 0.02, TOP - 0.05 + PR, 0), V(SX, TOP - 0.05 + PR, 0));
+      cable = mkPlaceRod(scene, 0.004, cm); cable2 = mkPlaceRod(scene, 0.004, cm);
       // V 손잡이
       handle = new THREE.Group(); scene.add(handle);
       for (const s of [-1, 1]) { tube(V(0.0, 0, 0), V(-0.02, -0.06, 0.055 * s), 0.025, M.chrome, handle); const g = cyl(0.019, 0.13, M.rubber, 'y'); g.position.set(-0.02, -0.06, 0.055 * s); handle.add(g); }
-      const cm = cableMat(); cable = mkPlaceRod(scene, 0.004, cm); cable2 = mkPlaceRod(scene, 0.004, cm);
-      d0 = h0.distanceTo(PUL);
+      const hk = cyl(0.012, 0.03, M.chrome, 'x'); hk.position.set(0.015, 0.0, 0); handle.add(hk);
+      d0 = V(h0.x + 0.02, h0.y + 0.06).distanceTo(PUL);
       const pts = []; for (let i = 0; i <= 30; i++) { const h = hAt(i / 30); pts.push(V(h.x, h.y, 0.2)); } setPath(pts);
+      // ---- 검사: 손잡이·케이블이 다리에 닿지 않는지, 발바닥이 발판에 붙는지 ----
       const r = { handleKnees: 9, cableLegs: 9, handleTorso: 9 };
-      for (const p of [0, 0.25, 0.5, 0.75, 1]) { poseFull(p); const h = hAt(p); for (const x of ['_l', '_r']) { const kn = wpos(B['calf' + x]), th = wpos(B['thigh' + x]), an = wpos(B['foot' + x]); r.handleKnees = Math.min(r.handleKnees, segDistG(V(h.x, h.y - 0.06, -0.08), V(h.x, h.y - 0.06, 0.08), th, kn) - 0.07); r.cableLegs = Math.min(r.cableLegs, segDistG(h, PUL, kn, an) - 0.06, segDistG(h, PUL, th, kn) - 0.075); } const pel = wpos(B.pelvis), s3 = wpos(B.spine_03); r.handleTorso = Math.min(r.handleTorso, segDistG(V(h.x, h.y, 0), V(h.x, h.y, 0), pel, s3) - 0.16); }
+      for (const p of [0, 0.25, 0.5, 0.75, 1]) { poseFull(p); const h = hAt(p), ce = cableEnd(V(h.x + 0.02, h.y + 0.06)); for (const x of ['_l', '_r']) { const kn = wpos(B['calf' + x]), th = wpos(B['thigh' + x]), an = wpos(B['foot' + x]); r.handleKnees = Math.min(r.handleKnees, segDistG(V(h.x, h.y - 0.06, -0.08), V(h.x, h.y - 0.06, 0.08), th, kn) - 0.07); r.cableLegs = Math.min(r.cableLegs, segDistG(V(h.x, h.y + 0.06), ce, kn, an) - 0.06, segDistG(V(h.x, h.y + 0.06), ce, th, kn) - 0.075); } const pel = wpos(B.pelvis), s3 = wpos(B.spine_03); r.handleTorso = Math.min(r.handleTorso, segDistG(V(h.x, h.y, 0), V(h.x, h.y, 0), pel, s3) - 0.16); }
       for (const k in r) r[k] = +r[k].toFixed(3); human.srCheck = r;
-      if (Object.values(r).some((v) => v < 0)) console.warn('시티드 로우: 겹치는 부분이 있어요', r);
+      if (['handleKnees', 'cableLegs', 'handleTorso'].some((k) => r[k] < 0)) console.warn('시티드 로우: 겹치는 부분이 있어요', r);
     },
     poseMachine(p) {
       if (!handle) return;
-      const h = hAt(p); handle.position.set(h.x + 0.02, h.y + 0.06, 0);
-      placeRodBetween(cable, V(h.x + 0.02, h.y + 0.06, 0), PUL);
-      const lift = h.distanceTo(PUL) - d0; stack.position.y = Math.max(0, lift);
-      placeRodBetween(cable2, V(COLX - 0.1, 1.95, 0), V(COLX - 0.1, 0.69 + Math.max(0, lift), 0));
+      const h = hAt(p), hp = V(h.x + 0.02, h.y + 0.06, 0);
+      handle.position.copy(hp);
+      const ce = cableEnd(hp); placeRodBetween(cable, hp, ce);
+      const lift = Math.max(0, hp.distanceTo(PUL) - d0); stack.position.y = lift;
+      const SX = TOWX + 0.16; placeRodBetween(cable2, V(SX, TOP - 0.05, 0), V(SX, 0.69 + lift, 0));
     },
     poseHuman: (p) => { poseFull(p); }
   };
