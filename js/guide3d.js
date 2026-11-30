@@ -293,6 +293,13 @@ function createStage(container, makeRig) {
       thigh: d('thigh_l', 'calf_l'), shin: d('calf_l', 'foot_l'), ankleH: wpos(B.foot_l).y, foot: d('foot_l', 'ball_l')
     };
     Object.assign(human, { root, B, rest, len });
+    // 얼굴 없는 짙은 캐릭터: 몸은 무광 짙은 색, 머리는 동그란 검은 구로 덮음
+    if (rig.style === 'shadow') {
+      anat.material.color.set(0x2b2c30); anat.material.roughness = 0.72; clayMat.color.set(0x2b2c30); clayMat.roughness = 0.72;
+      const hc = wpos(B.head).add(V(0.03, 0.075, 0));
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.138, 40, 28), new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.38, metalness: 0.05 }));
+      ball.castShadow = true; ball.position.copy(B.head.worldToLocal(hc)); B.head.add(ball);
+    }
     // 다리 뼈의 기본 자세 방향(월드): 뼈 방향 + 앞(+x) — 다리를 비틀림 없이 돌리는 데 사용
     human.restW = new Map();
     for (const x of ['_l', '_r']) for (const [b, c] of [['thigh', 'calf'], ['calf', 'foot'], ['foot', 'ball']]) { const bone = B[b + x]; human.restW.set(bone, { q: bone.getWorldQuaternion(new THREE.Quaternion()), axis: wpos(B[c + x]).sub(wpos(bone)).normalize() }); }
@@ -1077,10 +1084,10 @@ function latPulldownRig(ctx) {
   const stackFixed = new THREE.Group(); mach.add(stackFixed);
   stackMove = new THREE.Group(); mach.add(stackMove);
   for (let i = 0; i < 12; i++) {
-    const pl = box(0.12, 0.045, 0.26, i < 6 ? M.frameEdge : M.frame); pl.position.set(COLX - 0.1, 0.1 + i * 0.05, 0);
-    (i < 6 ? stackMove : stackFixed).add(pl);
+    const pl = box(0.12, 0.045, 0.26, i >= 6 ? M.frameEdge : M.frame); pl.position.set(COLX - 0.1, 0.1 + i * 0.05, 0);
+    (i >= 6 ? stackMove : stackFixed).add(pl);
   }
-  const pin = cyl(0.012, 0.2, new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.4 }), 'z'); pin.position.set(COLX - 0.1, 0.1 + 5 * 0.05, 0.12); stackMove.add(pin);
+  const pin = cyl(0.012, 0.2, new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.4 }), 'z'); pin.position.set(COLX - 0.1, 0.1 + 6 * 0.05, 0.12); stackMove.add(pin);
   const shroud = box(0.04, 1.3, 0.34, M.frame); shroud.position.set(COLX + 0.0, 0.78, 0); mach.add(shroud);
 
   function build() {
@@ -1187,7 +1194,7 @@ function latPulldownRig(ctx) {
       const b = barAt(p);
       barG.position.set(b.x, b.y, 0);
       placeRod(cable, b.clone().add(V(0, 0.05, 0)), pulley);
-      placeRod(cable2, V(COLX - 0.1, PULLEY_Y, 0), V(COLX - 0.1, 0.1 + 6 * 0.05 + (b.distanceTo(pulley) - stack0), 0));
+      placeRod(cable2, V(COLX - 0.1, PULLEY_Y, 0), V(COLX - 0.1, 0.69 + (b.distanceTo(pulley) - stack0), 0));
       stackMove.position.y = b.distanceTo(pulley) - stack0;   // 케이블이 당겨진 만큼 스택이 올라감
     },
     poseHuman: (p) => poseFull(p)
@@ -1326,8 +1333,8 @@ function cableMat() { return new THREE.MeshStandardMaterial({ color: 0x2b2f2e, r
 function weightStack(mach, M, x, z = 0) {
   const fixed = new THREE.Group(), move = new THREE.Group(); mach.add(fixed); mach.add(move);
   for (const s of [-1, 1]) { const rod = cyl(0.012, 1.4, M.chrome, 'y'); rod.position.set(x, 0.8, z + 0.09 * s); mach.add(rod); }
-  for (let i = 0; i < 12; i++) { const pl = box(0.12, 0.045, 0.26, i < 6 ? M.frameEdge : M.frame); pl.position.set(x, 0.1 + i * 0.05, z); (i < 6 ? move : fixed).add(pl); }
-  const pin = cyl(0.012, 0.2, new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.4 }), 'z'); pin.position.set(x, 0.1 + 5 * 0.05, z + 0.12); move.add(pin);
+  for (let i = 0; i < 12; i++) { const pl = box(0.12, 0.045, 0.26, i >= 6 ? M.frameEdge : M.frame); pl.position.set(x, 0.1 + i * 0.05, z); (i >= 6 ? move : fixed).add(pl); }
+  const pin = cyl(0.012, 0.2, new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.4 }), 'z'); pin.position.set(x, 0.1 + 6 * 0.05, z + 0.12); move.add(pin);
   return move;
 }
 // 파워랙 (기둥 4개 + J훅 + 안전바)
@@ -1624,7 +1631,7 @@ function seatedRowRig(ctx) {
       const h = hAt(p); handle.position.set(h.x + 0.02, h.y + 0.06, 0);
       placeRodBetween(cable, V(h.x + 0.02, h.y + 0.06, 0), PUL);
       const lift = h.distanceTo(PUL) - d0; stack.position.y = Math.max(0, lift);
-      placeRodBetween(cable2, V(COLX - 0.1, 1.95, 0), V(COLX - 0.1, 0.4 + Math.max(0, lift), 0));
+      placeRodBetween(cable2, V(COLX - 0.1, 1.95, 0), V(COLX - 0.1, 0.69 + Math.max(0, lift), 0));
     },
     poseHuman: (p) => { poseFull(p); }
   };
@@ -1861,12 +1868,155 @@ function pushdownRig(ctx) {
       const h = handAt(1, p).setZ(0); bar.position.copy(h);
       placeRodBetween(cable, h, PUL);
       const lift = Math.max(0, d0 - 0 + (h.distanceTo(PUL) - d0)); stack.position.y = h.distanceTo(PUL) - d0;
-      placeRodBetween(cable2, V(COLX - 0.1, 2.15, 0), V(COLX - 0.1, 0.4 + Math.max(0, h.distanceTo(PUL) - d0), 0));
+      placeRodBetween(cable2, V(COLX - 0.1, 2.15, 0), V(COLX - 0.1, 0.69 + Math.max(0, h.distanceTo(PUL) - d0), 0));
     },
     poseHuman: (p) => { poseFull(p); }
   };
 }
 
+
+// ============================================================
+// 기구 14: 어시스트 풀업 머신 (무릎 패드식, 무게 스택이 몸무게를 덜어 줌)
+//  - 무릎 패드에 무릎을 꿇고 올라가 위쪽 넓은 손잡이를 잡음
+//  - 당겨 올라가면 무릎 패드가 몸과 함께 올라가고, 내려가면 패드가 내려가며 무게 스택이 들림
+//  - 캐릭터: 얼굴 없는 짙은 캐릭터 (style: 'shadow')
+// ============================================================
+function assistedPullupRig(ctx) {
+  const { scene, M, human, wpos, aim, resetBody, moveBody, legFlat, arm, applyFist, setPath } = ctx;
+  const mach = new THREE.Group(); scene.add(mach);
+  const T = 0.075, Y0 = 0.04;
+  const GZ = 0.44;                                  // 손잡이: 가운데에서 44cm (어깨너비보다 넓게)
+  const LEAN0 = 6 * Math.PI / 180, LEAN1 = 16 * Math.PI / 180;   // 상체: 내려갔을 때 살짝, 올라가면 조금 더 뒤로
+  const R = 0.78, R2 = 0.32;                        // 무릎 패드 레버 길이 / 회전축 앞쪽 짧은 팔
+  let P0 = V(0, 1.1), G = {}, Pv = V(0, 0), A0 = 0, padTop0 = 0, Xu = 0.5, kneeX = 0, lift = 0.45;
+  let pad = null, leverBar = null, leverFront = null, cable = [], stack = null, F = V(0, 0), cableLen1 = 0, cableTop = V(0, 0);
+  // 발: 무릎 꿇은 자세 — 발등이 뒤로 펴지고 발바닥은 위로 (기본 자세를 z축으로 약 160° 돌림)
+  const footQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI - 0.35);
+  const ang = (p) => -A0 + 2 * A0 * p;              // 레버 각도 (패드 쪽이 내려간 상태 → 올라간 상태)
+  const padAt = (p) => Pv.clone().add(V(-Math.cos(ang(p)) * R, Math.sin(ang(p)) * R));
+  const frontAt = (p) => Pv.clone().add(V(Math.cos(ang(p)) * R2, -Math.sin(ang(p)) * R2));
+  function poseBody(p) {
+    const { B, len } = human;
+    const off = padAt(p).sub(padAt(0));
+    resetBody(P0.clone().add(off));
+    const lean = LEAN0 + (LEAN1 - LEAN0) * p;
+    const sp = wpos(B.spine_01), Ls = wpos(B.neck_01).distanceTo(sp);
+    aim(B.spine_01, B.neck_01, sp.clone().add(V(-Math.sin(lean) * Ls, Math.cos(lean) * Ls, 0)));
+    const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk), look = -0.25 - 0.1 * p;   // 시선은 손잡이 쪽 위로
+    aim(B.neck_01, B.head, nk.clone().add(V(-Math.sin(look), Math.cos(look)).multiplyScalar(hl)));
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? '_l' : '_r', H = wpos(B['thigh' + x]);
+      const K = H.clone().add(V(Math.sin(0.08) * len.thigh, -Math.cos(0.08) * len.thigh, 0.03 * s));
+      const A = K.clone().add(V(-len.shin, -0.02, 0.01 * s));          // 정강이는 패드 위에 수평으로
+      legFlat(s, A, V(1, -1, 0.1 * s).normalize(), footQ);
+    }
+  }
+  function poseFull(p) { poseBody(p); applyFist(); for (const s of [-1, 1]) arm(s, G[s], V(0.25, -0.45, 1 * s).normalize()); }
+  return {
+    style: 'shadow',
+    muscles: { lats: 1, biceps: 0.7, midback: 0.6, drear: 0.4, forearm: 0.3 },
+    target: V(0.0, 1.35, 0), logoAt: V(-0.75, 0, 0.6),
+    views: { side: V(-0.2, 1.6, 4.2), front: V(3.6, 1.8, 1.3), diag: V(-2.6, 2.0, 3.0), back: V(-3.8, 1.8, 0.8) },
+    fit() {
+      const { B, len } = human;
+      // 무릎 꿇은 높이: 내려간 자세(팔 쭉 폄)에서 손잡이가 머리 위 약 2.2m
+      P0 = V(0, 0.98);
+      poseBody(0);
+      const reach = (len.upper + len.fore + len.palm) * 0.97;
+      for (const s of [-1, 1]) {
+        const S = wpos(B[s < 0 ? 'upperarm_l' : 'upperarm_r']), dz = GZ - Math.abs(S.z), dx = 0.12;
+        G[s] = V(S.x + dx, S.y + Math.sqrt(reach * reach - dz * dz - dx * dx), GZ * s);
+      }
+      // 올라간 자세: 어깨가 손잡이보다 17cm 아래 (턱이 손잡이 높이)
+      const S0 = wpos(B.upperarm_r);
+      lift = (G[1].y - 0.17) - S0.y;
+      // 무릎 패드: 무릎 바로 아래, 정강이를 받침 / 레버 회전축은 앞쪽 (원을 그리며 움직여도 앞뒤 차이 3cm 정도)
+      const kn = wpos(B.calf_r); kneeX = kn.x;
+      padTop0 = kn.y - 0.055;
+      A0 = Math.asin(lift / 2 / R);
+      const padC0 = V(kn.x - 0.12, padTop0 - 0.04);
+      Pv = padC0.clone().add(V(Math.cos(-A0) * R, -Math.sin(-A0) * R));   // padAt(0) = padC0
+      Xu = Math.max(Pv.x + 0.12, G[1].x + 0.28);
+      // ---- 프레임 ----
+      const TOP = G[1].y + 0.32;
+      for (const s of [-1, 1]) {
+        tube(V(Xu, Y0, 0.52 * s), V(Xu, TOP, 0.52 * s), 0.09, M.frame, mach);
+        tube(V(Xu - 0.35, Y0, 0.52 * s), V(Xu + 0.5, Y0, 0.52 * s), T, M.frame, mach);
+        // 위 팔: 기둥 꼭대기 → 손잡이 위
+        const hTop = V(G[s].x - 0.02, G[s].y + 0.16, 0.52 * s);
+        tube(V(Xu, TOP - 0.05, 0.52 * s), hTop, 0.07, M.frame, mach);
+        // 발 디딤판 (올라갈 때)
+        const st = box(0.26, 0.04, 0.16, M.rubber); st.position.set(kneeX + 0.12, 0.42, 0.4 * s); mach.add(st);
+        tube(V(Xu, 0.4, 0.52 * s), V(kneeX + 0.24, 0.4, 0.45 * s), 0.05, M.frame, mach);
+      }
+      tube(V(Xu, TOP, -0.52), V(Xu, TOP, 0.52), 0.09, M.frame, mach);
+      tube(V(Xu - 0.35, Y0, -0.52), V(Xu - 0.35, Y0, 0.52), T, M.frame, mach);
+      tube(V(Xu + 0.5, Y0, -0.52), V(Xu + 0.5, Y0, 0.52), T, M.frame, mach);
+      // 무게 스택 (기둥 뒤쪽 가운데) + 위 도르래
+      const SX = Xu + 0.24;
+      stack = weightStack(mach, M, SX);
+      tube(V(SX - 0.14, Y0), V(SX - 0.14, TOP - 0.3), 0.06, M.frame, mach);
+      tube(V(SX - 0.14, TOP - 0.3), V(Xu, TOP - 0.3), 0.06, M.frame, mach);
+      cableTop = V(SX, TOP - 0.36);
+      const pw = cyl(0.05, 0.04, M.frameEdge, 'z'); pw.position.copy(cableTop); mach.add(pw);
+      F = V(SX - 0.06, 0.1);
+      const pw2 = cyl(0.04, 0.04, M.frameEdge, 'z'); pw2.position.copy(F); mach.add(pw2);
+      // 레버 회전축 받침
+      tube(V(Pv.x, Y0), V(Pv.x, Pv.y), 0.08, M.frame, mach);
+      tube(V(Pv.x - 0.1, Y0), V(Xu, Y0), T, M.frame, mach);
+      const hub = cyl(0.05, 0.2, M.frameEdge, 'z'); hub.position.copy(Pv); mach.add(hub);
+      // ---- 손잡이: 주먹 안(손가락 고리 가운데)을 지나 손가락 마디 줄 방향으로 ----
+      poseFull(0.5);
+      for (const s of [-1, 1]) {
+        const x = s < 0 ? '_l' : '_r', g = (n) => wpos(human.root.getObjectByName(n + x));
+        const c = g('middle_01').add(g('middle_02')).add(g('middle_03')).multiplyScalar(1 / 3);
+        const k = g('index_01').sub(g('pinky_01')).normalize();
+        const a = c.clone().add(k.clone().multiplyScalar(0.08)), b = c.clone().sub(k.clone().multiplyScalar(0.08));
+        const outer = Math.abs(a.z) > Math.abs(b.z) ? a : b, inner = outer === a ? b : a;
+        tube(inner, outer, 0.042, M.rubber, mach);
+        const cap = cyl(0.026, 0.015, M.chrome, 'y'); cap.position.copy(inner); cap.quaternion.setFromUnitVectors(V(0, 1, 0), inner.clone().sub(outer).normalize()); mach.add(cap);
+        tube(outer, V(G[s].x - 0.02, G[s].y + 0.16, 0.52 * s), 0.05, M.frame, mach);
+      }
+      // ---- 움직이는 부분: 무릎 패드 + 레버 + 케이블 ----
+      pad = new THREE.Group(); scene.add(pad);
+      const pd = box(0.5, 0.08, 0.46, M.pad); pd.position.set(-0.06, 0, 0); pad.add(pd);
+      const pdBase = box(0.46, 0.03, 0.3, M.frame); pdBase.position.set(-0.06, -0.055, 0); pad.add(pdBase);
+      leverBar = mkPlaceRod(scene, 0.04, M.frame); leverFront = mkPlaceRod(scene, 0.04, M.frame);
+      const cm = cableMat(); cable = [mkPlaceRod(scene, 0.004, cm), mkPlaceRod(scene, 0.004, cm), mkPlaceRod(scene, 0.004, cm)];
+      cableLen1 = frontAt(1).distanceTo(F);
+      const pts = []; for (let i = 0; i <= 30; i++) { poseBody(i / 30); pts.push(wpos(B.upperarm_r).add(V(0, 0, 0.2))); } setPath(pts);
+      // ---- 검사 ----
+      const r = { headHandles: 9, headFrame: 9, kneePad: 9, legsPad: 9, legsSteps: 9 };
+      for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+        poseFull(p); this.poseMachine(p);
+        const hd = wpos(B.head).add(V(0, 0.08, 0));
+        for (const s of [-1, 1]) {
+          r.headHandles = Math.min(r.headHandles, hd.distanceTo(G[s]) - 0.14 - 0.05);
+          r.headFrame = Math.min(r.headFrame, segDistG(hd, hd, V(G[s].x - 0.02, G[s].y + 0.16, 0.52 * s), V(Xu, TOP - 0.05, 0.52 * s)) - 0.14 - 0.04);
+          const x = s < 0 ? '_l' : '_r', kn = wpos(B['calf' + x]), an = wpos(B['foot' + x]);
+          const top = padAt(p).y + 0.04;
+          r.kneePad = Math.min(r.kneePad, kn.y - top - 0.03);
+          r.legsPad = Math.min(r.legsPad, an.y - top - 0.03);
+          r.legsSteps = Math.min(r.legsSteps, Math.abs(kn.z) < 0.32 ? 9 : 0);
+        }
+      }
+      for (const k in r) r[k] = +r[k].toFixed(3); human.puCheck = r;
+      if (Object.values(r).some((v) => v < -0.02)) console.warn('어시스트 풀업: 겹치는 부분이 있어요', r);
+    },
+    poseMachine(p) {
+      if (!pad) return;
+      const pc = padAt(p); pad.position.copy(pc);
+      placeRodBetween(leverBar, pc.clone().add(V(0, -0.07, 0)), Pv);
+      const fr = frontAt(p); placeRodBetween(leverFront, Pv, fr);
+      const l = Math.max(0, fr.distanceTo(F) - cableLen1);
+      stack.position.y = l;
+      placeRodBetween(cable[0], fr, F);
+      placeRodBetween(cable[1], F, cableTop.clone().add(V(-0.05, 0, 0)));
+      placeRodBetween(cable[2], cableTop.clone().add(V(0.05, 0, 0)), V(cableTop.x + 0.05 - 0.05, 0.69 + l));
+    },
+    poseHuman: (p) => { poseFull(p); }
+  };
+}
 
 export function createHighRow(container) { return createStage(container, highRowRig); }
 export function createTBarRow(container) { return createStage(container, tBarRowRig); }
@@ -1881,3 +2031,4 @@ export function createSeatedRow(container) { return createStage(container, seate
 export function createLegPress(container) { return createStage(container, legPressRig); }
 export function createShoulderPress(container) { return createStage(container, shoulderPressRig); }
 export function createPushdown(container) { return createStage(container, pushdownRig); }
+export function createAssistedPullup(container) { return createStage(container, assistedPullupRig); }
