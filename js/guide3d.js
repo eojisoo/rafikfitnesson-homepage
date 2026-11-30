@@ -322,14 +322,32 @@ function createStage(container, makeRig) {
     // 얼굴 없는 짙은 캐릭터: 몸은 무광 짙은 색, 머리는 동그란 검은 구로 덮음
     if (rig.style === 'shadow') {
       anat.material.color.set(0x2b2c30); anat.material.roughness = 0.72; clayMat.color.set(0x2b2c30); clayMat.roughness = 0.72;
-      const hc = wpos(B.head).add(V(0.03, 0.075, 0));
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.138, 40, 28), new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.38, metalness: 0.05 }));
-      ball.castShadow = true; ball.position.copy(B.head.worldToLocal(hc)); B.head.add(ball);
     }
     // 다리 뼈의 기본 자세 방향(월드): 뼈 방향 + 앞(+x) — 다리를 비틀림 없이 돌리는 데 사용
     human.restW = new Map();
     for (const x of ['_l', '_r']) for (const [b, c] of [['thigh', 'calf'], ['calf', 'foot'], ['foot', 'ball']]) { const bone = B[b + x]; human.restW.set(bone, { q: bone.getWorldQuaternion(new THREE.Quaternion()), axis: wpos(B[c + x]).sub(wpos(bone)).normalize() }); }
     setupFist();
+    // 얼굴 없는 캐릭터: 머리·손·발을 동그란 공으로 — 원래 머리·손·발은 뼈 크기를 0에 가깝게 줄여 숨기고, 그 자리에 공을 붙임
+    if (rig.style === 'shadow') {
+      const S0 = 0.001;
+      const attachBall = (bone, center, r, mat) => {
+        bone.scale.setScalar(S0); root.updateWorldMatrix(true, true);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), mat); m.castShadow = true;
+        m.position.copy(bone.worldToLocal(center.clone())); m.scale.setScalar(1 / S0); bone.add(m); return m;
+      };
+      rest.forEach((q, b) => b.quaternion.copy(q)); root.updateWorldMatrix(true, true);
+      const headC = wpos(B.head).add(V(0.03, 0.075, 0));
+      const handC = {}, footC = {};
+      for (const x of ['_l', '_r']) {
+        const h = wpos(B['hand' + x]); handC[x] = h.clone().add(wpos(B['middle_01' + x]).sub(h).normalize().multiplyScalar(0.05));
+        const a = wpos(B['foot' + x]), t = wpos(B['ball' + x]); footC[x] = a.clone().lerp(t, 0.45).setY(0.058);
+      }
+      attachBall(B.head, headC, 0.14, new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.38, metalness: 0.05 }));
+      for (const x of ['_l', '_r']) {
+        human.fistMesh[x] = attachBall(B['hand' + x], handC[x], 0.048, clayMat);
+        attachBall(B['foot' + x], footC[x], 0.058, clayMat);
+      }
+    }
     rig.fit();
     human.ready = true;
   }
