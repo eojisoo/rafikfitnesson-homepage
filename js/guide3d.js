@@ -393,7 +393,7 @@ function createStage(container, makeRig) {
     };
     Object.assign(human, { root, B, rest, len });
     // 얼굴 없는 짙은 캐릭터: 몸은 무광 짙은 색, 머리는 동그란 검은 구로 덮음
-    if (rig.style === 'shadow') {
+    if (rig.style !== 'clay') {   // 모든 운동 기본: 얼굴 없는 짙은 캐릭터
       anat.material.color.set(0x2b2c30); anat.material.roughness = 0.72; clayMat.color.set(0x2b2c30); clayMat.roughness = 0.72;
     }
     // 다리 뼈의 기본 자세 방향(월드): 뼈 방향 + 앞(+x) — 다리를 비틀림 없이 돌리는 데 사용
@@ -401,7 +401,7 @@ function createStage(container, makeRig) {
     for (const x of ['_l', '_r']) for (const [b, c] of [['thigh', 'calf'], ['calf', 'foot'], ['foot', 'ball']]) { const bone = B[b + x]; human.restW.set(bone, { q: bone.getWorldQuaternion(new THREE.Quaternion()), axis: wpos(B[c + x]).sub(wpos(bone)).normalize() }); }
     setupFist();
     // 얼굴 없는 캐릭터: 머리·손·발을 동그란 공으로 — 원래 머리·손·발은 뼈 크기를 0에 가깝게 줄여 숨기고, 그 자리에 공을 붙임
-    if (rig.style === 'shadow') {
+    if (rig.style !== 'clay') {   // 모든 운동 기본: 얼굴 없는 짙은 캐릭터
       const S0 = 0.001;
       const attachBall = (bone, center, r, mat) => {
         bone.scale.setScalar(S0); root.updateWorldMatrix(true, true);
@@ -409,7 +409,7 @@ function createStage(container, makeRig) {
         m.position.copy(bone.worldToLocal(center.clone())); m.scale.setScalar(1 / S0); bone.add(m); return m;
       };
       rest.forEach((q, b) => b.quaternion.copy(q)); root.updateWorldMatrix(true, true);
-      const headC = wpos(B.head).add(V(0.03, 0.075, 0));
+      const headC = wpos(B.head).add(V(0.022, 0.078, 0));
       const handC = {}, footC = {};
       for (const x of ['_l', '_r']) {
         const h = wpos(B['hand' + x]); handC[x] = h.clone().add(wpos(B['middle_01' + x]).sub(h).normalize().multiplyScalar(0.05));
@@ -417,7 +417,17 @@ function createStage(container, makeRig) {
         const a = wpos(B['foot' + x]), t = wpos(B['ball' + x]), dir = t.clone().sub(a).setY(0).normalize();
         footC[x] = { c: a.clone().add(dir.clone().multiplyScalar(0.055)).setY(0.044), dir };
       }
-      attachBall(B.head, headC, 0.14, new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.38, metalness: 0.05 }));
+      // 머리: 몸과 같은 색, 실제 머리 비율의 달걀형 (세로 길고, 앞뒤보다 옆이 좁음) — 기본 자세의 방향에 맞춰 붙임
+      const head = attachBall(B.head, headC, 1, clayMat);
+      head.scale.set(0.104 / S0, 0.122 / S0, 0.09 / S0);
+      head.quaternion.copy(B.head.getWorldQuaternion(new THREE.Quaternion()).invert());
+      // 목: 머리 원래 모양을 숨기면 목 윗부분이 가늘게 빨려 들어가므로, 목 굵기 원통으로 머리까지 이어 줌
+      { const nk0 = wpos(B.neck_01), top = headC.clone().add(V(-0.01, -0.04, 0)), d = top.clone().sub(nk0);
+        const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, d.length(), 6, 20), clayMat); neck.castShadow = true;
+        const mid = nk0.clone().add(top).multiplyScalar(0.5);
+        neck.position.copy(B.head.worldToLocal(mid.clone())); neck.scale.setScalar(1 / S0);
+        neck.quaternion.copy(B.head.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())));
+        B.head.add(neck); }
       for (const x of ['_l', '_r']) {
         human.fistMesh[x] = attachBall(B['hand' + x], handC[x], 0.048, clayMat);
         // 운동화: 발 뼈에 붙임 (흰 갑피 + 흰 중창 + 짙은 밑창 + 주황 옆줄 + 끈 + 발목 입구)
