@@ -1347,7 +1347,7 @@ function rackDeadliftRig(ctx) {
   const T = 0.07, Y0 = 0.04, GRIP = 0.25, BAR_R = 0.0145;
   let RX0 = -0.55, RX1 = 0.5; const RZ = 0.6;     // 파워랙 기둥 위치 (바 위치에 맞춰 다시 정함)
   const mach = new THREE.Group(); scene.add(mach);
-  let bar = null, barX = 0.1, pinY = 0.5, table = [], footX = 0;
+  let bar = null, barX = 0.1, pinY = 0.5, table = [], footX = 0, curTuck = 0;
 
   function buildRack() {
     for (const x of [RX0, RX1]) for (const s of [-1, 1]) {
@@ -1370,8 +1370,8 @@ function rackDeadliftRig(ctx) {
   function poseAt(phi, hipX, hipY) {
     const { B, len } = human;
     resetBody(V(hipX, hipY, 0));
-    const d = V(Math.sin(phi), Math.cos(phi));
-    aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(d));
+    const d = V(Math.sin(phi), Math.cos(phi)), dp = V(Math.sin(phi + curTuck), Math.cos(phi + curTuck));
+    aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(dp));            // curTuck < 0: 엉덩이를 조이며 골반을 살짝 말아 넣음
     aim(B.spine_01, B.neck_01, wpos(B.spine_01).add(d));
     const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk);
     const look = phi * 0.6;                                     // 목은 몸통과 거의 일직선 (시선은 앞쪽 바닥)
@@ -1397,6 +1397,7 @@ function rackDeadliftRig(ctx) {
     const n = table.length - 1, f = Math.min(n, Math.max(0, p * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i;
     const a = table[i], b = table[i + 1];
     const phi = a.phi + (b.phi - a.phi) * t, hx = a.px + (b.px - a.px) * t, hy = a.py + (b.py - a.py) * t, by = a.by + (b.by - a.by) * t;
+    curTuck = a.tuck + (b.tuck - a.tuck) * t;
     poseAt(phi, hx, hy); applyFist();
     for (const s of [-1, 1]) arm(s, V(barX, by, GRIP * s), V(-0.2, 0, 1 * s).normalize());   // 팔은 곧게, 팔꿈치는 바깥
     return by;
@@ -1435,13 +1436,20 @@ function rackDeadliftRig(ctx) {
       pinY = K.y - 0.05;                                       // 안전바: 무릎 바로 아래
       const armLen = (len.upper + len.fore + len.palm) * 0.98;
       const hipAt = (beta) => K.clone().add(V(-Math.sin(beta) * len.thigh, Math.cos(beta) * len.thigh));
-      const sample = (beta) => { const H = hipAt(beta); const phi = solvePhi(H); const r = poseHip(phi, H); return { phi, px: r.px, py: r.py, by: wpos(B.upperarm_r).y - armLen }; };
+      // w: 끝 자세 쪽으로 갈수록 1 — 어깨를 바 위에 맞추는 기울기 대신 곧게 선 자세 + 골반 말아 넣기
+      const sample = (beta, w = 0) => {
+        const H = hipAt(beta); curTuck = 0;
+        let phi = solvePhi(H);
+        phi = phi * (1 - w) + (-0.015) * w; curTuck = -0.14 * w;
+        const r = poseHip(phi, H), S = wpos(B.upperarm_r), dx = barX - S.x;
+        return { phi, tuck: curTuck, px: r.px, py: r.py, by: S.y - Math.sqrt(Math.max(0.01, armLen * armLen - dx * dx)) };
+      };
       // 시작 β0: 바 높이가 안전바 높이가 되는 허벅지 각도 (엉덩이를 뒤로 뺀 정도)
       let lo = 0.2, hi = 1.3;
       for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (sample(m).by > pinY) lo = m; else hi = m; }
-      const b0 = (lo + hi) / 2, bE = 10 * Math.PI / 180;      // 끝: 허벅지 10° (무릎 살짝 굽힘, 다리가 완전히 펴져 튀지 않게)
+      const b0 = (lo + hi) / 2, bE = 2 * Math.PI / 180;       // 끝: 허벅지 2° (다리를 거의 다 펴고 바르게 섬)
       table = [];
-      for (let i = 0; i <= 30; i++) { const p = i / 30; const t = sample(b0 + (bE - b0) * p); t.by = Math.max(pinY, t.by); table.push(t); }
+      for (let i = 0; i <= 30; i++) { const p = i / 30, k = Math.min(1, Math.max(0, (p - 0.6) / 0.4)), w = k * k * (3 - 2 * k); const t = sample(b0 + (bE - b0) * p, w); t.by = Math.max(pinY, t.by); table.push(t); }
       table[0].by = pinY;
       // 랙은 바 위치 기준: 바보다 앞 45cm, 뒤 65cm
       RX1 = barX + 0.45; RX0 = barX - 0.65;
