@@ -1307,7 +1307,25 @@ function latPulldownRig(ctx) {
     views: { side: V(0.05, 1.45, 3.9), front: V(2.6, 1.75, 2.3), diag: V(-2.4, 1.9, 2.8), back: V(-3.3, 1.7, 1.0) },
     fit() {
       const { B, len } = human;
-      poseBody(0);
+      // ---- 등·엉덩이 표면을 직접 찾아 등받이 면과 의자 면에 맞춤 ----
+      {
+        dN = 0; dT = 0; poseBody(0);
+        const ms = []; human.root.traverse((o) => { if (o.isSkinnedMesh && o.geometry.attributes._muscle) { o.skeleton.update(); ms.push(o); } }); human.root.updateMatrixWorld(true);
+        const rc = new THREE.Raycaster();
+        // 등: 등받이 면 쪽(아래)에서 몸으로 쏴서 면에 가장 가까운(가장 튀어나온) 점
+        let backMin = 9;
+        for (const u of [0.25, 0.35, 0.45, 0.55, 0.65]) for (const z of [-0.08, 0, 0.08]) {
+          const o = J.clone().add(t.clone().multiplyScalar(u)).add(nF.clone().multiplyScalar(-0.5)).setZ(z);
+          rc.set(o, nF); const h = rc.intersectObjects(ms, false)[0]; if (h) backMin = Math.min(backMin, h.point.clone().sub(J).dot(nF));
+        }
+        dN = backMin < 1 ? -backMin : 0;
+        poseBody(0);
+        // 엉덩이: 의자 아래에서 위로 쏴서 가장 낮은 점 → 의자 윗면에 닿게 등받이를 따라 이동
+        const pel = wpos(B.pelvis); let low = 9;
+        for (const dx of [-0.08, -0.03, 0.02, 0.07, 0.12]) for (const z of [-0.08, 0.08]) { rc.set(V(pel.x + dx, -0.5, z), V(0, 1, 0)); const h = rc.intersectObjects(ms, false)[0]; if (h) low = Math.min(low, h.point.y); }
+        if (low < 1) dT = (SEAT_Y - low) / t.y;
+        poseBody(0);
+      }
       const S = wpos(B.upperarm_r), dz = GRIP - Math.abs(S.z);
       const reach = Math.sqrt(Math.pow((len.upper + len.fore + len.palm) * 0.96, 2) - dz * dz);
       top = V(S.x + 0.16, S.y + Math.sqrt(reach * reach - 0.16 * 0.16));   // 팔을 위·살짝 앞으로 뻗음
@@ -1607,18 +1625,22 @@ function inclineBenchRig(ctx) {
   const mach = new THREE.Group(); scene.add(mach);
   const TH = 30 * Math.PI / 180, t = V(-Math.cos(TH), Math.sin(TH)), nF = V(Math.sin(TH), Math.cos(TH));
   const GRIP = 0.4, BAR_R = 0.0145, J = V(0.05, 0.47), SEAT_Y = 0.46;
-  let top = V(0, 1.5), bottom = V(0, 1.1), bar = null;
+  let top = V(0, 1.5), bottom = V(0, 1.1), bar = null, dN = null, dT = 0;   // dN·dT: 몸 표면을 재서 등받이·의자에 붙이는 이동량
   function poseBody(p) {
     const { B, len } = human;
     resetBody(V(0.18, SEAT_Y + 0.09, 0));
-    aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(V(-0.35, 1, 0).normalize()));
-    aim(B.spine_01, B.neck_01, wpos(B.spine_01).add(t));
+    // 허리를 과하게 젖히지 않게: 골반을 앉는 판과 등받이 사이 각도로 눕히고, 척추를 마디마다 나눠 등받이를 따라가게 (등 위쪽만 살짝 아치)
+    const dirAt = (deg) => V(-Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180), 0);
+    aim(B.pelvis, B.spine_01, wpos(B.pelvis).add(dirAt(38)));
+    aim(B.spine_01, B.spine_02, wpos(B.spine_01).add(dirAt(34)));
+    aim(B.spine_02, B.spine_03, wpos(B.spine_02).add(dirAt(31)));
+    aim(B.spine_03, B.neck_01, wpos(B.spine_03).add(dirAt(33)));
     const nk = wpos(B.neck_01), hl = wpos(B.head).distanceTo(nk);
-    aim(B.neck_01, B.head, nk.clone().add(V(-Math.cos(TH + 0.12), Math.sin(TH + 0.12)).multiplyScalar(hl)));
+    aim(B.neck_01, B.head, nk.clone().add(dirAt(34).multiplyScalar(hl)));
     for (const [c, u] of [['clavicle_l', 'upperarm_l'], ['clavicle_r', 'upperarm_r']]) aim(B[c], B[u], wpos(B[u]).add(nF.clone().multiplyScalar(-0.012)));
     // 등이 등받이 면(J를 지나고 기울기 TH)에 닿게
-    const back = wpos(B.spine_02).add(nF.clone().multiplyScalar(-0.115));
-    moveBody(nF.clone().multiplyScalar(-back.clone().sub(J).dot(nF)));
+    if (dN === null) { const back = wpos(B.spine_02).add(nF.clone().multiplyScalar(-0.115)); moveBody(nF.clone().multiplyScalar(-back.clone().sub(J).dot(nF))); }
+    else moveBody(nF.clone().multiplyScalar(dN).add(t.clone().multiplyScalar(dT)));
     for (const s of [-1, 1]) { const hp = wpos(B[s < 0 ? 'thigh_l' : 'thigh_r']); leg(s, V(hp.x + 0.55, len.ankleH, 0.3 * s), V(0.3, 1, 0.3 * s).normalize()); }
   }
   const barAt = (p) => { const k = 1 - (1 - p) * (1 - p); return V(top.x + (bottom.x - top.x) * k, top.y + (bottom.y - top.y) * p); };
