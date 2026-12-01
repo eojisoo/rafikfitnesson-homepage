@@ -2527,9 +2527,14 @@ function beltSquatRig(ctx) {
   // 벨트 고리 R에서 체인 길이 C만큼 아래, 레버 원 위의 점
   function leverEnd(R) {
     const at = (t) => V(P.x - L * Math.cos(t), P.y + L * Math.sin(t), 0);
-    let lo = -0.5, hi = 0.6;                                             // t: 레버가 축에서 앞쪽 위로 드는 각
-    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, E = at(m); if (R.y - E.y > C || E.distanceTo(R) > C) lo = m; else hi = m; }
-    const t = (lo + hi) / 2; return { t, E: at(t) };
+    // 레버 끝 E: 축 P에서 L, 벨트 고리 R에서 체인 길이 C인 점 (두 원의 교점 중 아래쪽)
+    //  닿지 않으면 R 쪽으로 가장 가까운 레버 위치 (체인이 팽팽) → 어떤 자세에서도 끊김 없이 이어짐
+    const dx = R.x - P.x, dy = R.y - P.y, d = Math.hypot(dx, dy);
+    let E;
+    if (d >= L + C || d <= Math.abs(L - C)) E = V(P.x + dx / d * L, P.y + dy / d * L, 0);
+    else { const a = (L * L - C * C + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L * L - a * a)), bx = P.x + dx / d * a, by2 = P.y + dy / d * a;
+      const e1 = V(bx - dy / d * h, by2 + dx / d * h, 0), e2 = V(bx + dy / d * h, by2 - dx / d * h, 0); E = e1.y < e2.y ? e1 : e2; }
+    const t = Math.atan2(E.y - P.y, P.x - E.x); return { t, E: at(t) };
   }
   return {
     muscles: { quad: 1, glute: 0.9, ham: 0.35, calf: 0.2 },
@@ -2539,8 +2544,8 @@ function beltSquatRig(ctx) {
       const { B, len } = human;
       // ---- 벨트: 엉덩이 둘레의 몸 정점을 골라 둠 ----
       body(0); human.root.updateMatrixWorld(true);
-      const pel = wpos(B.pelvis), by = pel.y + 0.01;
-      const okBone = /^(pelvis|thigh_l|thigh_r|spine_01)$/; let ids = [];
+      const pel = wpos(B.pelvis), by = pel.y + 0.15;                  // 허리 높이 (엉덩이 위)
+      const okBone = /^(pelvis|spine_01|spine_02)$/; let ids = [];
       human.root.traverse((o) => {
         if (!o.isSkinnedMesh || !o.geometry.attributes.skinIndex) return;
         const bi = o.skeleton.bones.map((bn) => okBone.test(bn.name)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, list = [];
@@ -2659,7 +2664,8 @@ function beltSquatRig(ctx) {
     beltGeo.setDrawRange(0, 6 * (NR - 1) * Math.round(NB * st.wrap));
     // 레버: 체인을 걸기 전에는 받침 위, 건 뒤에는 벨트를 따라감 (받침 아래로는 안 내려감)
     let t = tRest;
-    if (st.clip >= 1 && st.mode !== 'clip') t = Math.max(tRest, leverEnd(bt.R).t);
+    if (st.mode === 'clip') t = tRest + (Math.max(tRest, leverEnd(bt.R).t) - tRest) * st.clip;
+    else if (st.clip >= 1) t = Math.max(tRest, leverEnd(bt.R).t);
     lever.rotation.z = -t;
     const E = leverAt(t);
     const show = st.wrap > 0.98;
