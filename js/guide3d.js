@@ -2708,8 +2708,8 @@ function beltSquatRig(ctx) {
 //  - 엎드려 허벅지는 높고 기운 패드, 가슴은 머리 쪽 패드, 가슴 패드 양옆 아래로 내려온 세로 손잡이를 잡음
 //  - 무릎 관절을 회전축(캠)과 맞추고, 롤러를 발목 바로 위에 걸어 뒤꿈치를 엉덩이 쪽으로 당김
 //  - 조절 두 군데 (mode 'adjust'):
-//      ① 무릎(시작 각도): 회전축 옆 회색 손잡이(노란 캡) 핀을 당긴 채 레버를 돌려 시작 각도를 맞추고 놓음
-//      ② 발목(롤러 위치): 레버 중간의 노란 핀을 당긴 채 롤러를 밀고 당겨 발목 바로 위에 오게 맞추고 놓음
+//      ① 무릎(시작 각도): 회전축 위쪽 노란 둥근 핀을 당긴 채 레버를 돌려 시작 각도를 맞추고 놓음
+//      ② 발목(롤러 높이): 레버 끝 반원 구멍판의 회색 손잡이(노란 캡)를 당긴 채 롤러 팔을 올렸다 내렸다 해서 발목 바로 위에 맞추고 놓음
 // ============================================================
 function legCurlRig(ctx, mode) {
   const { scene, M, human, wpos, aim, resetBody, legFlat, arm, applyFist, setPath } = ctx;
@@ -2725,7 +2725,7 @@ function legCurlRig(ctx, mode) {
   const F0 = 12 * D2R, F1 = 118 * D2R;                               // 무릎 굽힘: 시작 → 끝
   const flex = (p) => lerp(F0, F1, p);
   const LZ = -0.33;                                                   // 레버가 도는 면 (사람 왼쪽 바깥)
-  let K = V(0, 0.55, 0), H = V(0.4, 0.66, 0), G = {}, GT = {}, lever = null, cam = null, kneePin = null, rollG = null, ankPin = null, LR = 0.4, rollAng0 = 0, rollR = 0.055;
+  let K = V(0, 0.55, 0), H = V(0.4, 0.66, 0), G = {}, GT = {}, lever = null, cam = null, kneePin = null, rollArm = null, ankPin = null, LR = 0.4, rollAng0 = 0, rollR = 0.055, R0 = V(-0.4, 0, 0), Q = V(-0.3, 0.1, 0);
   const dTh = V(-Math.cos(THIGH), -Math.sin(THIGH), 0);
   const shinDir = (f) => dTh.clone().applyAxisAngle(V(0, 0, 1), -f);
   function bodyLying(f) {
@@ -2753,30 +2753,28 @@ function legCurlRig(ctx, mode) {
     for (const s of [-1, 1]) legFlat(s, V(K.x - 0.76, len.ankleH, -0.16 + 0.13 * s), V(1, 0, 0), new THREE.Quaternion());
   }
   // ---- 조절 장면 (p: 0 → 1) ----
-  //  0.00~0.10 무릎 핀 당김 / 0.10~0.36 레버 돌림 / 0.36~0.46 핀 놓음
-  //  0.52~0.60 발목 핀 당김 / 0.60~0.86 롤러 밀어 넣기 / 0.86~0.96 핀 놓음
-  const KNEE_FROM = 55 * D2R, ANK_FROM = 0.11;
+  //  ① 무릎: 0.00~0.10 노란 핀 당김 / 0.10~0.36 레버 돌림 / 0.36~0.46 핀 놓음
+  //  ② 발목: 0.52~0.60 회색 손잡이 당김 / 0.60~0.86 롤러 팔 내림(올라가 있던 롤러를 발목 위로) / 0.86~0.96 놓음
+  const KNEE_FROM = 55 * D2R, ANK_FROM = -38 * D2R;
   const adj = (p) => ({
     kPin: p < 0.1 ? sm(p / 0.08) : p < 0.36 ? 1 : 1 - sm((p - 0.36) / 0.08),
     lev: lerp(KNEE_FROM, F0, sm((p - 0.1) / 0.26)),
     aPin: p < 0.52 ? 0 : p < 0.6 ? sm((p - 0.52) / 0.07) : p < 0.86 ? 1 : 1 - sm((p - 0.86) / 0.08),
-    ext: lerp(ANK_FROM, 0, sm((p - 0.6) / 0.26)),
+    beta: lerp(ANK_FROM, 0, sm((p - 0.6) / 0.26)),
     step: p < 0.48 ? 'knee' : 'ankle'
   });
-  const leverAng = (f) => rollAng0 - (f - F0);
-  const onLever = (f, r, z) => { const a = leverAng(f); return V(K.x + Math.cos(a) * r, K.y + Math.sin(a) * r, z); };
-  const rollerAt = (f, ext = 0) => onLever(f, LR + ext, 0);
-  const KPIN_R = 0.16, APIN_R = () => LR * 0.62;
-  let UP = 1;                                                         // 레버 좌표에서 위쪽(+y/-y) — 무릎 핀 손잡이가 위를 보게
+  // 레버는 무릎 축 K에서 시작 자세 기준으로 -(f-F0)만큼 돎, 롤러 팔은 레버 끝 Q에서 beta만큼 따로 돎
+  const rotZ = (v, a) => v.clone().applyAxisAngle(V(0, 0, 1), a);
+  const rollerAt = (f, beta = 0) => K.clone().add(rotZ(Q.clone().add(rotZ(R0.clone().sub(Q), beta)), -(f - F0)));
   function poseFull(p) {
     if (mode === 'adjust') {
       bodyStand(); applyFist();
       const a = adj(p);
       // 손 위치는 레버(이미 돌아간 상태) 기준 좌표에서 구함
       lever.updateMatrixWorld(true);
-      const ro = lever.localToWorld(V(LR + a.ext - 0.02, rollR + 0.04, 0.12));
-      const kp = lever.localToWorld(V(KPIN_R, 0.13 * UP, LZ - 0.12 - 0.035 * a.kPin - 0.02));
-      const ap = lever.localToWorld(V(APIN_R(), 0.02, LZ - 0.1 - 0.03 * a.aPin - 0.03));
+      const ro = rollArm.localToWorld(R0.clone().sub(Q).add(V(0.02, rollR + 0.035, 0.12)));
+      const kp = kneePin.localToWorld(V(0, 0, -0.03));
+      const ap = ankPin.localToWorld(V(0, 0.03, 0));
       arm(-1, a.step === 'knee' ? kp : ap, V(-0.3, -0.5, -0.8).normalize());
       arm(1, ro, V(-0.3, -0.7, 0.7).normalize());
       return;
@@ -2806,7 +2804,9 @@ function legCurlRig(ctx, mode) {
       const rc = Ar.clone().add(sd.clone().multiplyScalar(-0.05)).setZ(0);
       let topY = over(rc.x, Ar.z); if (topY === null) topY = rc.y + 0.05;
       const rollC = V(rc.x, topY + rollR + 0.004, 0);
-      LR = rollC.distanceTo(K); rollAng0 = Math.atan2(rollC.y - K.y, rollC.x - K.x); UP = Math.cos(rollAng0) < 0 ? -1 : 1;
+      LR = rollC.distanceTo(K); rollAng0 = Math.atan2(rollC.y - K.y, rollC.x - K.x);
+      // 롤러 팔: 롤러에서 정강이 뒤쪽(위)으로 0.21 올라간 곳이 레버 끝 Q (사진처럼 롤러 팔이 거의 세로로 매달림)
+      R0 = rollC.clone().sub(K); { const nb = V(-sd.y, sd.x, 0); if (nb.y < 0) nb.negate(); Q = R0.clone().add(nb.multiplyScalar(0.21)).add(sd.clone().multiplyScalar(-0.03)); }
       // ---- 패드: 허벅지 패드(넓고 높음, 무릎 쪽으로 기움) + 가슴 패드(머리 쪽) ----
       const CX0 = pel.x + 0.06, CX1 = S.x + 0.1, KX = K.x + 0.06;
       const tpL = (CX0 - KX) / Math.cos(THIGH), tc = V((CX0 + KX) / 2, 0, 0);
@@ -2853,20 +2853,27 @@ function legCurlRig(ctx, mode) {
       const bigCam = cyl(0.19, 0.03, blk, 'z'); bigCam.position.z = LZ - 0.09; cam.add(bigCam);
       const sel = cyl(0.12, 0.012, steel, 'z'); sel.position.z = LZ - 0.12; cam.add(sel);
       for (let i = 0; i < 10; i++) { const a = 0.3 + i * 0.28, hle = cyl(0.01, 0.016, M.rubber, 'z'); hle.position.set(Math.cos(a) * 0.095, Math.sin(a) * 0.095, LZ - 0.12); cam.add(hle); }
-      // ---- 레버: 축 → 롤러. 안쪽 관(늘었다 줄었다)과 노란 발목 핀, 회색 무릎 핀 손잡이 ----
+      // ---- 레버: 무릎 축 → 레버 끝(반원 구멍판) → 아래로 롤러 팔 → 롤러 ----
       lever = new THREE.Group(); lever.position.set(K.x, K.y, 0); mach.add(lever);
-      const plate = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.17, 0.03, 2, 0.02), blk); plate.position.set(0.04, 0, LZ - 0.04); lever.add(plate);
-      const outer = box(LR * 0.7, 0.07, 0.06, blk); outer.position.set(LR * 0.35 + 0.04, 0, LZ); lever.add(outer);
-      kneePin = new THREE.Group(); lever.add(kneePin);
-      { const h = box(0.03, 0.15, 0.03, grey); h.position.set(KPIN_R, 0.06 * UP, LZ - 0.12); kneePin.add(h); const c = cyl(0.016, 0.04, yel, 'y'); c.position.set(KPIN_R, 0.15 * UP, LZ - 0.12); kneePin.add(c); const st = cyl(0.008, 0.06, steel, 'z'); st.position.set(KPIN_R - 0.06, 0, LZ - 0.12); kneePin.add(st); }
-      ankPin = new THREE.Group(); lever.add(ankPin);
-      { const st = cyl(0.008, 0.07, steel, 'z'); st.position.set(APIN_R(), 0, LZ - 0.05); ankPin.add(st); const k = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), yel); k.scale.set(1, 1, 0.7); k.position.set(APIN_R(), 0, LZ - 0.095); ankPin.add(k); }
-      rollG = new THREE.Group(); lever.add(rollG);
-      const inner = box(LR * 0.55, 0.05, 0.04, blkE); inner.position.set(LR - LR * 0.275, 0, LZ); rollG.add(inner);
-      const rpl = box(0.08, 0.1, 0.03, blk); rpl.position.set(LR, 0, LZ + 0.03); rollG.add(rpl);
-      const rax = cyl(0.016, Math.abs(LZ) + 0.3, steel, 'z'); rax.position.set(LR, 0, (LZ + 0.3) / 2); rollG.add(rax);
-      for (const [z0, z1] of [[-0.28, -0.005], [0.005, 0.28]]) { const rp = cyl(rollR, z1 - z0, M.pad, 'z'); rp.position.set(LR, 0, (z0 + z1) / 2); rollG.add(rp); }
-      for (const z of [-0.285, 0.285]) { const e = cyl(rollR - 0.006, 0.014, grey, 'z'); e.position.set(LR, 0, z); rollG.add(e); const b = cyl(0.012, 0.016, steel, 'z'); b.position.set(LR, 0, z + Math.sign(z) * 0.006); rollG.add(b); }
+      const plate = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.17, 0.03, 2, 0.02), blk); plate.position.set(0, 0, LZ - 0.04); lever.add(plate);
+      tube(V(0, 0, LZ), V(Q.x, Q.y, LZ), 0.075, blk, lever);
+      // ① 무릎 각도 핀: 회전축 위쪽 노란 둥근 손잡이 (바깥으로 당김)
+      const qd = Q.clone().normalize(), kpP = qd.clone().multiplyScalar(0.12).add(V(0, 0.07, 0));
+      kneePin = new THREE.Group(); kneePin.position.set(kpP.x, kpP.y, LZ - 0.08); lever.add(kneePin);
+      { const st = cyl(0.009, 0.06, steel, 'z'); st.position.z = 0.0; kneePin.add(st); const k = cyl(0.03, 0.03, yel, 'z'); k.position.z = -0.04; kneePin.add(k); const kk = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 10), yel); kk.scale.set(1, 1, 0.5); kk.position.z = -0.055; kneePin.add(kk); }
+      // 레버 끝: 반원 구멍판(롤러 높이 칸) + 회색 손잡이 + 노란 캡
+      const semi = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.012, 32, 1, false, 0, Math.PI), steel); semi.rotation.x = Math.PI / 2; semi.rotation.y = Math.PI; semi.position.set(Q.x, Q.y, LZ - 0.045); lever.add(semi);
+      for (let i = 0; i < 6; i++) { const a = Math.PI * 0.55 + i * 0.16, hle = cyl(0.009, 0.016, M.rubber, 'z'); hle.position.set(Q.x + Math.cos(a) * 0.085, Q.y + Math.sin(a) * 0.085, LZ - 0.045); lever.add(hle); }
+      const qhub = cyl(0.04, 0.09, blk, 'z'); qhub.position.set(Q.x, Q.y, LZ + 0.005); lever.add(qhub);
+      // 롤러 팔 (Q에서 아래로) — 각도를 바꾸면 롤러가 올라가고 내려감
+      rollArm = new THREE.Group(); rollArm.position.set(Q.x, Q.y, 0); lever.add(rollArm);
+      const rl = R0.clone().sub(Q);
+      tube(V(0, 0, LZ + 0.03), V(rl.x, rl.y, LZ + 0.03), 0.06, blk, rollArm);
+      ankPin = new THREE.Group(); ankPin.position.set(-0.07, 0.07, LZ - 0.07); rollArm.add(ankPin);
+      { const hd = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.16, 0.045, 2, 0.015), grey); hd.position.y = -0.02; ankPin.add(hd); const st = cyl(0.008, 0.05, steel, 'y'); st.position.y = 0.08; ankPin.add(st); const cp = cyl(0.018, 0.035, yel, 'y'); cp.position.y = 0.115; ankPin.add(cp); }
+      const rax = cyl(0.016, Math.abs(LZ) + 0.3, steel, 'z'); rax.position.set(rl.x, rl.y, (LZ + 0.3) / 2); rollArm.add(rax);
+      for (const [z0, z1] of [[-0.28, -0.005], [0.005, 0.28]]) { const rp = cyl(rollR, z1 - z0, M.pad, 'z'); rp.position.set(rl.x, rl.y, (z0 + z1) / 2); rollArm.add(rp); }
+      for (const z of [-0.285, 0.285]) { const e = cyl(rollR - 0.006, 0.014, grey, 'z'); e.position.set(rl.x, rl.y, z); rollArm.add(e); const b = cyl(0.012, 0.016, steel, 'z'); b.position.set(rl.x, rl.y, z + Math.sign(z) * 0.006); rollArm.add(b); }
       // 주먹 가운데가 손잡이 가운데에 오도록 손 목표를 조금씩 보정
       if (mode !== 'adjust') for (let it = 0; it < 3; it++) { poseFull(0); for (const s of [-1, 1]) { const fm = human.fistMesh[s < 0 ? '_l' : '_r'].getWorldPosition(new THREE.Vector3()); GT[s] = (GT[s] || G[s].clone()).add(G[s].clone().sub(fm)); } }
       setPath(Array.from({ length: 31 }, (_, i) => rollerAt(flex(i / 30)).setZ(0.34)));
@@ -2881,12 +2888,11 @@ function legCurlRig(ctx, mode) {
     poseMachine(p) {
       if (!lever) return;
       const a = mode === 'adjust' ? adj(p) : null, f = a ? a.lev : flex(p);
-      lever.rotation.z = leverAng(f);
+      lever.rotation.z = -(f - F0);
       cam.rotation.z = a ? 0 : -(f - F0);
-      kneePin.position.z = a ? -0.035 * a.kPin : 0;
-      ankPin.position.z = a ? -0.03 * a.aPin : 0;
-      rollG.position.x = a ? a.ext : 0;
-      ankPin.position.x = 0;
+      kneePin.position.z = LZ - 0.08 - (a ? 0.035 * a.kPin : 0);
+      rollArm.rotation.z = a ? a.beta : 0;
+      ankPin.position.y = 0.07 + (a ? 0.03 * a.aPin : 0);
     },
     poseHuman: (p) => { poseFull(p); }
   };
