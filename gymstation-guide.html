@@ -128,6 +128,10 @@ ul,ol{list-style:none}
 .speed{display:flex;border:1px solid var(--black-3);border-radius:10px;overflow:hidden;flex:none}
 .speed button{height:34px;padding:0 9px;border:0;background:none;color:var(--gray-l);font:800 12px var(--en);cursor:pointer}
 .speed button.on{background:var(--black-3);color:#fff}
+.mtabs{display:flex;gap:6px;padding:12px 14px 0}
+.mtabs[hidden]{display:none}
+.mtabs button{flex:1;height:36px;border-radius:10px;border:1px solid var(--black-3);background:none;color:var(--gray-l);font-size:14px;font-weight:800;cursor:pointer}
+.mtabs button.on{border-color:var(--orange);color:#fff;background:rgba(254,98,1,.18)}
 .phases{display:flex;gap:6px;padding:0 14px 14px;overflow-x:auto;scrollbar-width:none}
 .phases::-webkit-scrollbar{display:none}
 .phases button{flex:none;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--black-3);background:none;color:var(--gray-l);font-size:13px;font-weight:700;cursor:pointer}
@@ -220,6 +224,7 @@ ul,ol{list-style:none}
   </div>
   <div class="d-grid">
    <div class="player" id="player">
+    <div class="mtabs" id="mTabs" role="tablist" hidden></div>
     <div class="stage__top"><div class="stage__phase"><b id="phNo">1</b><span id="phName"></span></div><div class="stage__cue" id="cue"><i></i><span id="cueText"></span></div></div>
     <div class="stage">
      <svg id="scene" viewBox="46 26 300 222" role="img" aria-label="운동 동작 모션"></svg>
@@ -436,6 +441,41 @@ var EXERCISES=[
   ],
   reco:[['세트','3세트'],['횟수','8~12회'],['쉬는 시간','90초']],
   safety:'내려올 때는 무릎 패드가 가장 아래로 내려간 뒤에 한 발씩 디딤판으로 옮기고, 그다음 손잡이를 놓아 주세요. 무게 핀은 끝까지 꽂아 주세요.'},
+ {id:'leg-curl',name:'라잉 레그 컬',en:'LYING LEG CURL',cat:'하체',equip:'라잉 레그 컬 머신 (무게 스택)',
+  alias:['레그컬','레그 컬','라잉레그컬','라잉 레그컬','라잉 레그 컬','누워서 레그컬','햄스트링','허벅지 뒤','하체','leg curl','lying leg curl'],
+  desc:'엎드려서 발목에 걸린 롤러를 뒤꿈치로 당겨 허벅지 뒤(햄스트링)를 키우는 운동이에요. 운동 전 레버 각도를 내 다리에 맞추는 게 중요해서, 위 탭에서 조절 방법도 볼 수 있어요.',
+  main:['햄스트링(허벅지 뒤)'],sub:['종아리(비복근)','대둔근'],
+  motion:'legcurl',
+  tabs:[{name:'운동 방법',motion:'legcurl',steps:[
+   {t:'무게 고르기',d:'기둥 옆 무게 스택 핀을 꽂아요. 처음엔 가볍게 시작해요.',ph:0},
+   {t:'엎드리기',d:'가슴은 평평한 패드, 허벅지는 기운 패드에 올려 엎드려요. 무릎뼈는 패드 끝에서 살짝 나오게 해요.',ph:0},
+   {t:'무릎을 축에 맞추기',d:'무릎 관절이 옆의 둥근 회전축(캠)과 같은 높이·같은 위치에 오게 몸을 앞뒤로 맞춰요.',ph:0},
+   {t:'롤러 걸기',d:'롤러 패드가 발목 바로 위(아킬레스 힘줄 위)에 닿게 하고, 머리 쪽 손잡이를 잡아요.',ph:0},
+   {t:'당기기 (1초)',d:'숨을 내쉬며 뒤꿈치를 엉덩이 쪽으로 당겨요. 엉덩이는 패드에 붙인 채로.',ph:1},
+   {t:'천천히 펴기 (2~3초)',d:'숨을 들이마시며 무릎이 다 펴지기 직전까지 천천히 내려요.',ph:3}
+  ]},{name:'다리 각도 조절',motion:'legcurladj',steps:[
+   {t:'기구 옆에 서기',d:'눕기 전에 발 쪽(무게 기둥 옆)에 서서, 회전축 옆 둥근 원판과 레버를 봐요.',ph:0},
+   {t:'핀 당겨 빼기',d:'레버 위 손잡이 달린 핀을 바깥으로 당겨 원판 구멍에서 빼요. 다른 손으로 롤러를 받쳐요.',ph:0},
+   {t:'레버 각도 맞추기',d:'핀을 당긴 채 롤러를 돌려, 누웠을 때 무릎이 살짝만 굽은(거의 편) 높이에 롤러가 오게 맞춰요.',ph:1},
+   {t:'핀 놓아 고정',d:'핀을 놓으면 가장 가까운 구멍에 딸깍 들어가요. 레버를 살짝 흔들어 고정됐는지 확인해요.',ph:2},
+   {t:'눕고 다시 확인',d:'엎드렸을 때 롤러가 발목 위에 닿고 무릎이 너무 굽거나 꺾이지 않으면 완료예요.',ph:3}
+  ]}],
+  steps:[
+   {t:'무게 고르기',d:'기둥 옆 무게 스택 핀을 꽂아요. 처음엔 가볍게 시작해요.',ph:0},
+   {t:'엎드리기',d:'가슴은 평평한 패드, 허벅지는 기운 패드에 올려 엎드려요. 무릎뼈는 패드 끝에서 살짝 나오게 해요.',ph:0},
+   {t:'무릎을 축에 맞추기',d:'무릎 관절이 옆의 둥근 회전축(캠)과 같은 높이·같은 위치에 오게 몸을 앞뒤로 맞춰요.',ph:0},
+   {t:'롤러 걸기',d:'롤러 패드가 발목 바로 위(아킬레스 힘줄 위)에 닿게 하고, 머리 쪽 손잡이를 잡아요.',ph:0},
+   {t:'당기기 (1초)',d:'숨을 내쉬며 뒤꿈치를 엉덩이 쪽으로 당겨요. 엉덩이는 패드에 붙인 채로.',ph:1},
+   {t:'천천히 펴기 (2~3초)',d:'숨을 들이마시며 무릎이 다 펴지기 직전까지 천천히 내려요.',ph:3}
+  ],
+  mistakes:[
+   {b:'엉덩이가 들려요',d:'골반을 패드에 꾹 붙이고 무릎만 굽히기'},
+   {b:'무릎이 축과 안 맞아요',d:'무릎 관절을 회전축 옆에 정확히 맞추기'},
+   {b:'반동으로 차올려요',d:'1초 당기고 2~3초 천천히 내리기'},
+   {b:'끝에서 무릎을 쾅 펴요',d:'다 펴기 직전에서 다시 당기기'}
+  ],
+  reco:[['세트','3세트'],['횟수','10~15회'],['쉬는 시간','60초']],
+  safety:'레버 각도를 바꾼 뒤에는 핀이 구멍에 완전히 들어갔는지 꼭 확인해 주세요. 무릎 뒤나 허리에 통증이 있으면 무게를 줄이고 움직이는 범위를 작게 해 주세요.'},
  {id:'belt-squat',name:'벨트 스쿼트',en:'BELT SQUAT',cat:'하체',equip:'벨트 스쿼트 머신 (레버 원판식 · 엉덩이 벨트)',
   alias:['벨트스쿼트','벨트 스쿼트','벨트','스쿼트','허벅지','엉덩이','하체','대퇴사두','부티빌더','belt squat'],
   desc:'바벨을 어깨에 메는 대신 엉덩이에 찬 벨트로 무게를 거는 스쿼트예요. 허리·어깨에 눌리는 무게가 없어 허리가 부담스러운 분도 허벅지와 엉덩이를 깊고 무겁게 훈련할 수 있어요.',
@@ -602,6 +642,19 @@ function motion3d(factory,phases){return{
   draw:function(G,p,ph){G.p=p;G.ph=ph;if(G.api)G.api.draw(p,ph)}
  }}
 var MOTIONS={
+ legcurl:motion3d('createLegCurl',[
+   {name:'준비 자세',cue:'숨 고르기',dur:.6,from:0,to:0,breath:'in'},
+   {name:'당기기',cue:'숨 내쉬기',dur:1.2,from:0,to:1,breath:'out'},
+   {name:'위에서 조이기',cue:'잠깐 멈춤',dur:.5,from:1,to:1,breath:'out'},
+   {name:'천천히 펴기',cue:'숨 들이마시기',dur:2.4,from:1,to:0,breath:'in'},
+   {name:'다 펴기 직전',cue:'다시 준비',dur:.4,from:0,to:0,breath:'in'}
+ ]),
+ legcurladj:motion3d('createLegCurlAdjust',[
+   {name:'핀 당겨 빼기',cue:'핀을 바깥으로',dur:1.4,from:0,to:.25,breath:'in'},
+   {name:'레버 각도 맞추기',cue:'롤러를 돌려 맞추기',dur:2.2,from:.25,to:.75,breath:'in'},
+   {name:'핀 놓아 고정',cue:'딸깍',dur:1.2,from:.75,to:1,breath:'out'},
+   {name:'고정 확인',cue:'흔들어 확인',dur:1,from:1,to:1,breath:'out'}
+ ]),
  beltsquat:motion3d('createBeltSquat',[
    {name:'벨트 차기',cue:'골반에 감기',dur:2.4,from:-1,to:-.6,breath:'in',once:true},
    {name:'앉아서 체인 걸기',cue:'레버 끝 → 벨트 고리',dur:2.6,from:-.6,to:-.3,breath:'in',once:true},
@@ -761,13 +814,14 @@ var MOTIONS={
  var miniPU='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M50 4 V58 M14 6 H50" stroke="#3a403d" stroke-width="3" stroke-linecap="round"/><path d="M16 6 V12 M44 6 V12" stroke="#a9b0ac" stroke-width="3" stroke-linecap="round"/><circle cx="30" cy="20" r="5.2" fill="#2b2c30" stroke="#6b716e" stroke-width="1"/><path d="M18 12 L22 24 L28 26 M42 12 L38 24 L32 26" fill="none" stroke="#6b716e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 26 L30 42 L24 52 L14 52" fill="none" stroke="#6b716e" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 28 L28 38" stroke="#FE6201" stroke-width="5" stroke-linecap="round"/><rect x="8" y="53" width="24" height="4" rx="2" fill="#4a524e"/></svg>';
  var miniHA='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 58 H58" stroke="#3a403d" stroke-width="3" stroke-linecap="round"/><path d="M44 8 V56 M54 8 V56 M44 22 H54 M44 34 H54 M44 46 H54" stroke="#3a403d" stroke-width="2.6" stroke-linecap="round"/><circle cx="30" cy="12" r="5" fill="#2b2c30" stroke="#6b716e" stroke-width="1"/><path d="M30 18 L24 34" stroke="#6b716e" stroke-width="5" stroke-linecap="round"/><path d="M24 34 L14 42 L22 55 M24 34 L36 42 L32 55" fill="none" stroke="#FE6201" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 22 L44 26" stroke="#6b716e" stroke-width="3" stroke-linecap="round"/><path d="M10 36 V48 M40 36 V48" stroke="#a9b0ac" stroke-width="4" stroke-linecap="round"/></svg>';
  var miniBS='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 58 H58" stroke="#3a403d" stroke-width="3" stroke-linecap="round"/><path d="M46 56 V18 M40 10 H56 M40 28 H54" stroke="#3a403d" stroke-width="3" stroke-linecap="round"/><path d="M22 48 L58 44" stroke="#a9b0ac" stroke-width="3.4" stroke-linecap="round"/><circle cx="56" cy="44" r="6" fill="#4a524e"/><circle cx="24" cy="14" r="5" fill="#2b2c30" stroke="#6b716e" stroke-width="1"/><path d="M24 20 L20 36" stroke="#6b716e" stroke-width="5" stroke-linecap="round"/><path d="M20 36 L32 40 L28 56" fill="none" stroke="#6b716e" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 34 H27" stroke="#FE6201" stroke-width="5" stroke-linecap="round"/><path d="M24 37 L23 47" stroke="#a9b0ac" stroke-width="1.6"/><path d="M23 24 L42 28" stroke="#6b716e" stroke-width="3" stroke-linecap="round"/></svg>';
+ var miniLC='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 58 H58" stroke="#3a403d" stroke-width="3" stroke-linecap="round"/><path d="M14 40 H34 L52 36" stroke="#4a524e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 36 V56 M22 42 V56" stroke="#3a403d" stroke-width="3"/><circle cx="56" cy="28" r="4.6" fill="#2b2c30" stroke="#6b716e" stroke-width="1"/><path d="M52 30 L32 33 L14 36" fill="none" stroke="#6b716e" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 36 L20 18" stroke="#FE6201" stroke-width="4.4" stroke-linecap="round"/><circle cx="22" cy="16" r="3.6" fill="#a9b0ac"/><circle cx="14" cy="38" r="3" fill="none" stroke="#a9b0ac" stroke-width="1.6"/></svg>';
  var miniSoon='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 32h6M44 32h6M20 24v16M44 24v16M20 32h24" stroke="#6b716e" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
 
  function renderList(){
   var t=norm(q.value),rows=EXERCISES.filter(function(x){return(!cat||x.cat===cat)&&match(x,t)});
   rows.sort(function(a,b){return(b.motion?1:0)-(a.motion?1:0)});
   $('count').textContent=rows.length+'개';
-  grid.innerHTML=rows.length?rows.map(function(x){return '<button type="button" class="ex'+(x.motion?'':' soon')+'" data-id="'+x.id+'"><span class="ex__icon">'+(x.motion==='beltsquat'?miniBS:x.motion==='hipabd'?miniHA:x.motion==='pullup'?miniPU:x.motion==='squat'?miniSQ:x.motion==='inclinebench'?miniIB:x.motion==='chestpress'?miniCP:x.motion==='seatedrow'?miniSR:x.motion==='legpress'?miniLPR:x.motion==='shoulderpress'?miniSP:x.motion==='pushdown'?miniPD:x.motion==='latpull'?miniLP:x.motion==='rackdl'?miniDL:x.motion==='latraise'?miniLat:x.motion==='tbarrow'?miniTbar:x.motion==='highrow'?miniRow:x.motion?mini:miniSoon)+'</span><span class="ex__body"><span class="ex__name">'+x.name+(x.motion&&MOTIONS[x.motion].kind==='3d'?'<span class="ex__3d">3D</span>':'')+'</span><span class="ex__meta">'+x.cat+' · '+x.equip+'</span><span class="ex__tag '+(x.motion?'ready">▶ 모션 보기':'soon">모션 준비 중')+'</span></span></button>'}).join('')
+  grid.innerHTML=rows.length?rows.map(function(x){return '<button type="button" class="ex'+(x.motion?'':' soon')+'" data-id="'+x.id+'"><span class="ex__icon">'+(x.motion==='legcurl'?miniLC:x.motion==='beltsquat'?miniBS:x.motion==='hipabd'?miniHA:x.motion==='pullup'?miniPU:x.motion==='squat'?miniSQ:x.motion==='inclinebench'?miniIB:x.motion==='chestpress'?miniCP:x.motion==='seatedrow'?miniSR:x.motion==='legpress'?miniLPR:x.motion==='shoulderpress'?miniSP:x.motion==='pushdown'?miniPD:x.motion==='latpull'?miniLP:x.motion==='rackdl'?miniDL:x.motion==='latraise'?miniLat:x.motion==='tbarrow'?miniTbar:x.motion==='highrow'?miniRow:x.motion?mini:miniSoon)+'</span><span class="ex__body"><span class="ex__name">'+x.name+(x.motion&&MOTIONS[x.motion].kind==='3d'?'<span class="ex__3d">3D</span>':'')+'</span><span class="ex__meta">'+x.cat+' · '+x.equip+'</span><span class="ex__tag '+(x.motion?'ready">▶ 모션 보기':'soon">모션 준비 중')+'</span></span></button>'}).join('')
    :'<div class="empty"><b>찾는 운동이 없어요</b>다른 이름이나 부위로 검색해 보세요.</div>';
   $('qClear').hidden=!q.value;
  }
@@ -803,12 +857,24 @@ var MOTIONS={
  function open(x){
   $('dEn').textContent=x.en;$('dName').textContent=x.name;$('dDesc').textContent=x.desc||'';
   $('dTags').innerHTML=(x.main||[]).map(function(m){return '<span><i></i>'+m+'</span>'}).join('')+(x.sub||[]).map(function(m){return '<span class="sub"><i></i>'+m+'</span>'}).join('')+'<span class="eq"><i></i>'+x.equip+'</span>';
-  $('dSteps').innerHTML=x.steps.map(function(s){return '<li data-ph="'+s.ph+'"><b>'+s.t+'</b><span>'+s.d+'</span></li>'}).join('');
   $('dMistakes').innerHTML=x.mistakes.map(function(m){return '<li><span><b>'+m.b+'</b> — '+m.d+'</span></li>'}).join('');
   $('dReco').innerHTML=x.reco.map(function(r){return '<div><small>'+r[0]+'</small><b>'+r[1]+'</b></div>'}).join('');
   $('dSafety').textContent=x.safety;
+  // 탭(예: 운동 방법 / 다리 각도 조절)이 있으면 탭마다 모션·단계 설명을 바꿔 보여 줌
+  var tabs=x.tabs||[{name:'',motion:x.motion,steps:x.steps}],tb=$('mTabs');
+  tb.hidden=!x.tabs;
+  tb.innerHTML=x.tabs?tabs.map(function(t,i){return '<button type="button" role="tab" aria-selected="'+(i===0)+'"'+(i===0?' class="on"':'')+'>'+t.name+'</button>'}).join(''):'';
+  [].forEach.call(tb.querySelectorAll('button'),function(b,i){b.addEventListener('click',function(){
+   [].forEach.call(tb.querySelectorAll('button'),function(o,j){o.classList.toggle('on',j===i);o.setAttribute('aria-selected',j===i)});
+   loadMotion(tabs[i]);track('motion_tab',{exercise:x.id,tab:tabs[i].name})})});
+  loadMotion(tabs[0]);
+  document.title=x.name+' | 짐스테이션 운동 가이드';
+  track('view_exercise',{exercise:x.id});
+ }
+ function loadMotion(tab){
+  $('dSteps').innerHTML=tab.steps.map(function(s){return '<li data-ph="'+s.ph+'"><b>'+s.t+'</b><span>'+s.d+'</span></li>'}).join('');
   if(G&&G.api){G.dead=true;G.api.dispose()}else if(G)G.dead=true;
-  M=MOTIONS[x.motion];var svg=$('scene'),is3d=M.kind==='3d';
+  M=MOTIONS[tab.motion];var svg=$('scene'),is3d=M.kind==='3d';
   svg.style.display=is3d?'none':'';$('scene3d').hidden=!is3d;$('views').hidden=!is3d;$('dragHint').hidden=!is3d;$('viewLabel').hidden=is3d;
   if(is3d){$('load3d').hidden=false;$('load3d').textContent='3D 불러오는 중…';[].forEach.call(document.querySelectorAll('#views button'),function(b){b.classList.toggle('on',b.dataset.v==='diag')})}
   svg.innerHTML='';G=M.build(svg);
@@ -818,8 +884,6 @@ var MOTIONS={
   steps=[].slice.call(document.querySelectorAll('#dSteps li'));
   steps.forEach(function(li){li.addEventListener('click',function(){setPlay(false);jump(+li.dataset.ph);$('player').scrollIntoView({behavior:'smooth',block:'nearest'})})});
   render();setPlay(!reduce);
-  document.title=x.name+' | 짐스테이션 운동 가이드';
-  track('view_exercise',{exercise:x.id});
  }
  function route(){
   var id=decodeURIComponent(location.hash.slice(1)),x=EXERCISES.find(function(y){return y.id===id&&y.motion});
