@@ -217,10 +217,11 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
 
 /* 이용요금 */
 .membership{background:#f3f2ee}
-.price-head .brand-en{display:block;font:700 13px var(--en);letter-spacing:.42em;color:var(--gray);margin-bottom:10px}
 .round{display:flex;width:max-content;max-width:100%;margin:-18px auto 14px;padding:4px;border-radius:999px;background:#fff;border:1px solid var(--border)}
 .round button{min-width:120px;height:42px;padding:0 18px;border:0;border-radius:999px;background:none;font:800 15px var(--font);color:var(--gray);cursor:pointer;transition:background .2s,color .2s}
 .round button.on{background:var(--green);color:#fff;box-shadow:0 6px 14px -6px rgba(200,70,0,.7)}
+.round-note[hidden],.term .reg[hidden]{display:none}
+.price-head .brand-en{display:block;font:700 13px var(--en);letter-spacing:.42em;color:var(--gray);margin-bottom:10px}
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:center;max-width:1040px;margin-inline:auto}
 .plan{position:relative;display:flex;flex-direction:column;background:#fff;border-radius:20px;padding:34px 28px 30px;border:1px solid var(--border);box-shadow:0 18px 40px -30px rgba(0,0,0,.25)}
 .plan--best{background:var(--black);color:#fff;border-color:var(--black);padding:42px 28px 38px;box-shadow:0 30px 60px -28px rgba(0,0,0,.55)}
@@ -240,6 +241,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
 .term dd{text-align:right}
 .term dd b{display:block;font-size:23px;font-weight:900;letter-spacing:-.03em;line-height:1.25;font-variant-numeric:tabular-nums}
 .term dd small{display:block;font-size:12px;color:var(--gray);font-weight:600}
+.term .reg{margin-right:6px;opacity:.75;font-weight:500}
 .plan--best .term dd small{color:#FF9A55}
 .term.best dt::after{content:"최저가";display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--green-l);color:var(--green-d);font-size:11px;font-weight:800;vertical-align:1px}
 .plan--best .term.best dt::after{background:rgba(254,98,1,.2);color:#FF9A55}
@@ -449,7 +451,6 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  html{scroll-behavior:auto}
  .js .reveal{opacity:1;transform:none}
  .hero__arc path{stroke-dashoffset:0}
- .round button{transition:none}
 }
 </style>
 <script>document.documentElement.classList.add('js')</script>
@@ -490,7 +491,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  <a href="#event" class="hero__scroll" aria-label="아래로">SCROLL</a>
 </section>
 
-<!-- 그랜드 오픈 사전 등록 이벤트 (1차 ~12/20, 2차 12/21~12/27): 기간·가격·남은 자리는 아래 스크립트의 OPEN_EVENT에서 바꿉니다 -->
+<!-- 그랜드 오픈 사전 등록 이벤트 (1차 ~12/20): 기간·가격·남은 자리는 아래 스크립트의 OPEN_EVENT에서 바꿉니다 -->
 <section class="event" id="event">
  <div class="wrap">
   <div class="event__head reveal">
@@ -502,7 +503,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
   <div class="event__cards">
    <article class="deal reveal" data-seat="gym">
     <span class="deal__label">24시 헬스</span>
-    <p class="deal__price"><small>월</small><b class="ev-gym">25,900</b><small>원~</small></p>
+    <p class="deal__price"><small>월</small><b class="ev-gym">27,900</b><small>원~</small></p>
     <p class="deal__sub">베이직 12개월 · <span class="ev-round">1차</span> 사전 등록가</p>
     <p class="deal__seat">선착순 <b>20명</b><span class="deal__left" hidden></span></p>
    </article>
@@ -613,15 +614,15 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
    <h2>짐스테이션 이용요금</h2>
    <p>인원정원제 프리미엄 피트니스 · 천호역</p>
   </div>
-  <div class="round reveal" role="tablist" aria-label="모집 차수"><button type="button" role="tab" class="on" aria-selected="true" data-round="1">1차 모집가</button><button type="button" role="tab" aria-selected="false" data-round="2">2차 모집가</button></div>
+  <div class="round reveal" role="tablist" aria-label="요금 보기"><button type="button" role="tab" class="on" aria-selected="true" data-round="sale">1차 모집가</button><button type="button" role="tab" aria-selected="false" data-round="reg">정상가</button></div>
   <p class="round-note reveal"><b><span class="ev-round">1차</span> 사전 등록가</b> <span class="ev-until">12월 20일(일)까지</span> <b class="dday ev-dday" hidden></b> · 선착순 마감될 수 있습니다</p>
   <div class="plans reveal" id="plans">
    <article class="plan" data-name="베이직">
     <div class="plan__head"><span class="plan__name">BASIC</span><h3>베이직</h3><p class="plan__desc">운동에 꼭 필요한 기본</p></div>
     <dl class="terms">
-     <div class="term best" data-r1="25900" data-r2="27900" data-m="12"><dt>12개월</dt><dd><b>월 <span class="mo">25,900</span>원</b><small>총 <span class="tot">310,800</span>원</small></dd></div>
-     <div class="term" data-r1="36900" data-r2="41900" data-m="6"><dt>6개월</dt><dd><b>월 <span class="mo">36,900</span>원</b><small>총 <span class="tot">221,400</span>원</small></dd></div>
-     <div class="term" data-r1="47900" data-r2="51900" data-m="3"><dt>3개월</dt><dd><b>월 <span class="mo">47,900</span>원</b><small>총 <span class="tot">143,700</span>원</small></dd></div>
+     <div class="term best" data-m="12" data-reg="410000" data-sale="27900"><dt>12개월</dt><dd><b>월 <span class="mo">27,900</span>원</b><small><s class="reg">410,000원</s>총 <span class="tot">334,800</span>원</small></dd></div>
+     <div class="term" data-m="6" data-reg="269000" data-sale="37900"><dt>6개월</dt><dd><b>월 <span class="mo">37,900</span>원</b><small><s class="reg">269,000원</s>총 <span class="tot">227,400</span>원</small></dd></div>
+     <div class="term" data-m="3" data-reg="160000" data-sale="47900"><dt>3개월</dt><dd><b>월 <span class="mo">47,900</span>원</b><small><s class="reg">160,000원</s>총 <span class="tot">143,700</span>원</small></dd></div>
     </dl>
     <ul class="benefits">
      <li>헬스 이용</li><li>수건 제공</li><li class="off">운동복</li><li class="off">개인락커</li><li>PT 최초 2회</li><li>음료 쿠폰 2개</li>
@@ -632,21 +633,21 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
     <span class="plan__flag">★ BEST 추천</span>
     <div class="plan__head"><span class="plan__name">PREMIUM</span><h3>프리미엄</h3><p class="plan__desc">가장 합리적인 선택</p></div>
     <dl class="terms">
-     <div class="term best" data-r1="33900" data-r2="37900" data-m="12"><dt>12개월</dt><dd><b>월 <span class="mo">33,900</span>원</b><small>총 <span class="tot">406,800</span>원</small></dd></div>
-     <div class="term" data-r1="43900" data-r2="47900" data-m="6"><dt>6개월</dt><dd><b>월 <span class="mo">43,900</span>원</b><small>총 <span class="tot">263,400</span>원</small></dd></div>
-     <div class="term" data-r1="52900" data-r2="63900" data-m="3"><dt>3개월</dt><dd><b>월 <span class="mo">52,900</span>원</b><small>총 <span class="tot">158,700</span>원</small></dd></div>
+     <div class="term best" data-m="12" data-reg="489000" data-sale="36900"><dt>12개월</dt><dd><b>월 <span class="mo">36,900</span>원</b><small><s class="reg">489,000원</s>총 <span class="tot">442,800</span>원</small></dd></div>
+     <div class="term" data-m="6" data-reg="319000" data-sale="46900"><dt>6개월</dt><dd><b>월 <span class="mo">46,900</span>원</b><small><s class="reg">319,000원</s>총 <span class="tot">281,400</span>원</small></dd></div>
+     <div class="term" data-m="3" data-reg="199000" data-sale="56900"><dt>3개월</dt><dd><b>월 <span class="mo">56,900</span>원</b><small><s class="reg">199,000원</s>총 <span class="tot">170,700</span>원</small></dd></div>
     </dl>
     <ul class="benefits">
-     <li>헬스 이용</li><li>수건 제공</li><li>운동복 또는 개인락커 택 1</li><li class="hl">PT 월 1회 (이월 불가)</li><li class="hl">음료 주 1회 (이월 불가)</li><li class="hl">요가 · 필라테스 · 바레 중 선택 2회 쿠폰</li>
+     <li>헬스 이용</li><li>수건 제공</li><li>운동복 또는 개인락커 택 1</li><li class="hl">PT 월 1회 (이월 불가)</li><li class="hl">음료 주 1회 (이월 불가)</li>
     </ul>
     <a href="#contact" class="btn btn--outline btn--block" data-plan="프리미엄">프리미엄 상담하기</a>
    </article>
    <article class="plan" data-name="시그니처">
     <div class="plan__head"><span class="plan__name">SIGNATURE</span><h3>시그니처</h3><p class="plan__desc">모든 혜택을 한 번에</p></div>
     <dl class="terms">
-     <div class="term best" data-r1="39900" data-r2="44900" data-m="12"><dt>12개월</dt><dd><b>월 <span class="mo">39,900</span>원</b><small>총 <span class="tot">478,800</span>원</small></dd></div>
-     <div class="term" data-r1="49900" data-r2="59900" data-m="6"><dt>6개월</dt><dd><b>월 <span class="mo">49,900</span>원</b><small>총 <span class="tot">299,400</span>원</small></dd></div>
-     <div class="term" data-r1="57900" data-r2="69900" data-m="3"><dt>3개월</dt><dd><b>월 <span class="mo">57,900</span>원</b><small>총 <span class="tot">173,700</span>원</small></dd></div>
+     <div class="term best" data-m="12" data-reg="599000" data-sale="39900"><dt>12개월</dt><dd><b>월 <span class="mo">39,900</span>원</b><small><s class="reg">599,000원</s>총 <span class="tot">478,800</span>원</small></dd></div>
+     <div class="term" data-m="6" data-reg="370000" data-sale="49900"><dt>6개월</dt><dd><b>월 <span class="mo">49,900</span>원</b><small><s class="reg">370,000원</s>총 <span class="tot">299,400</span>원</small></dd></div>
+     <div class="term" data-m="3" data-reg="240000" data-sale="65900"><dt>3개월</dt><dd><b>월 <span class="mo">65,900</span>원</b><small><s class="reg">240,000원</s>총 <span class="tot">197,700</span>원</small></dd></div>
     </dl>
     <ul class="benefits">
      <li>헬스 이용</li><li>수건 제공</li><li>운동복 제공</li><li>개인락커</li><li>PT 월 2회 (이월 불가)</li><li>음료 무제한 (1일 1회)</li><li>요가 · 필라테스 · 바레 각 3회 쿠폰</li>
@@ -776,11 +777,10 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  document.getElementById('tourGuard').addEventListener('click',function(){loadTour();tour.classList.add('on');if(typeof rafikTrack==='function')rafikTrack('tour_interact')});
  }
 
- // 그랜드 오픈 사전 등록 이벤트 — 날짜(한국 시간)에 따라 1차 → 2차 → 종료로 자동 전환됩니다
+ // 그랜드 오픈 사전 등록 이벤트 — 마감일(한국 시간)이 지나면 자동으로 숨겨집니다
  // 남은 자리: 실제 등록 현황에 맞춰 숫자를 바꿔 주세요 (null이면 표시 안 함, 0이면 "마감")
  var OPEN_EVENT=[
-  {round:1,end:'2026-12-20',until:'12월 20일(일)까지',gym:'25,900',pt:'39,000',seats:{gym:null,pt:null}},
-  {round:2,end:'2026-12-27',until:'12월 27일(일)까지',gym:'27,900',pt:'39,000',seats:{gym:null,pt:null}}
+  {round:1,end:'2026-12-20',until:'12월 20일(일)까지',gym:'27,900',pt:'39,000',seats:{gym:null,pt:null}}
  ];
  var evPhase=null;
  (function(){
@@ -801,12 +801,18 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
   each('.ev-dday',function(x){x.textContent=left>0?'D-'+left:'D-DAY';x.classList.toggle('today',left<=0);x.hidden=false});
   [].forEach.call(ev.querySelectorAll('[data-seat]'),function(card){var n=evPhase.seats[card.dataset.seat],el=card.querySelector('.deal__left');if(typeof n!=='number')return;el.hidden=false;if(n<=0){el.textContent='마감';card.classList.add('closed')}else el.textContent='남은 자리 '+n+'명'});
  })();
- // 1차 / 2차 모집가 전환 (월 요금 · 총액, 부가세 포함)
- var terms=[].slice.call(document.querySelectorAll('.term[data-r1]')),rb=[].slice.call(document.querySelectorAll('[data-round]'));
- rb.forEach(function(b){b.addEventListener('click',function(){var r=b.dataset.round;rb.forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',on)});
-  terms.forEach(function(t){var mo=+t.dataset['r'+r];t.querySelector('.mo').textContent=mo.toLocaleString('ko-KR');t.querySelector('.tot').textContent=(mo*t.dataset.m).toLocaleString('ko-KR')})})});
- // 1차가 끝나면(2차 기간·이벤트 종료 후) 요금표는 2차 가격을 보여 주고 1차 버튼은 숨깁니다
- if(!evPhase||evPhase.round>=2){var b2=document.querySelector('[data-round="2"]'),b1=document.querySelector('[data-round="1"]');b2.click();b1.hidden=true;if(!evPhase)document.querySelector(".round").hidden=true}
+ // 1차 모집가 / 정상가 전환: 정상가 월 요금 = 정상가 ÷ 개월 수 (1차 기간에는 정상가 총액을 줄 그어 함께 표시)
+ var terms=[].slice.call(document.querySelectorAll('.term[data-reg]')),rb=[].slice.call(document.querySelectorAll('[data-round]')),rnote=document.querySelector('.round-note');
+ function showPrice(mode){
+  rb.forEach(function(x){var on=x.dataset.round===mode;x.classList.toggle('on',on);x.setAttribute('aria-selected',on)});
+  terms.forEach(function(t){var m=+t.dataset.m,reg=+t.dataset.reg,sale=+t.dataset.sale,isReg=mode==='reg';
+   t.querySelector('.mo').textContent=(isReg?Math.round(reg/m):sale).toLocaleString('ko-KR');
+   t.querySelector('.tot').textContent=(isReg?reg:sale*m).toLocaleString('ko-KR');
+   t.querySelector('.reg').hidden=isReg});
+  if(evPhase)rnote.hidden=mode==='reg'}
+ rb.forEach(function(b){b.addEventListener('click',function(){showPrice(b.dataset.round)})});
+ // 사전 등록 기간이 끝나면 정상가만 보여 주고 전환 버튼은 숨깁니다
+ if(!evPhase){showPrice('reg');document.querySelector('.round').hidden=true}
  // 요금제 넘기기: 처음엔 프리미엄을 가운데에, 가운데 카드 강조 + 아래 점 표시
  (function(){
   var box=document.getElementById('plans'),cards=[].slice.call(box.querySelectorAll('.plan')),nav=[].slice.call(document.querySelectorAll('#planNav button'));
