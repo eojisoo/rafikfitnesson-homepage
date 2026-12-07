@@ -32,6 +32,33 @@ function preregSheet_() {
   return sheet;
 }
 
+// 사전 등록 알림 메일: 받는 주소는 스크립트 속성 NOTIFY_EMAIL(쉼표로 여러 개)에서 읽고, 없으면 이 스크립트 소유자에게 보냅니다.
+// (주소를 코드에 적지 않는 이유: 이 파일은 GitHub에 함께 올라갑니다)
+function notifyRecipients_() {
+  const set = PropertiesService.getScriptProperties().getProperty('NOTIFY_EMAIL');
+  return String(set || Session.getEffectiveUser().getEmail() || '').trim();
+}
+
+function sendPreregMail_(r) {
+  const to = notifyRecipients_();
+  if (!to) return;
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const tel = r.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+  const when = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  const sheetUrl = SpreadsheetApp.openById(PRIVATE_APPLICATION_SPREADSHEET_ID).getUrl();
+  const rows = [['접수일시',when],['이름',r.name],['연락처',tel],['관심 요금제',r.plan],['차수',r.round],['연락 희망 시간',r.time]];
+  const text = '짐스테이션 천호점 사전 등록 신청이 접수되었습니다.\n\n' + rows.map(x => x[0] + ': ' + x[1]).join('\n') + '\n\n신청 시트: ' + sheetUrl;
+  const html = '<p>짐스테이션 천호점 <b>사전 등록 신청</b>이 접수되었습니다.</p><table cellpadding="6" style="border-collapse:collapse;font-size:14px">' +
+    rows.map(x => '<tr><td style="color:#666;border-bottom:1px solid #eee">' + x[0] + '</td><td style="border-bottom:1px solid #eee"><b>' + esc(x[1]) + '</b></td></tr>').join('') +
+    '</table><p><a href="tel:' + r.phone + '">전화 걸기</a> · <a href="' + sheetUrl + '">신청 시트 열기</a></p>';
+  MailApp.sendEmail({ to: to, subject: '[짐스테이션 사전등록] ' + r.name + ' · ' + r.plan, body: text, htmlBody: html, name: '짐스테이션 사전등록' });
+}
+
+// 배포 전에 Apps Script 편집기에서 이 함수를 한 번 실행하세요: 메일 보내기 권한을 승인하고 시험 메일을 받아 봅니다.
+function testPreregMail() {
+  sendPreregMail_({ name: '테스트', phone: '01012345678', plan: '프리미엄', round: '1차', time: '상관없음' });
+}
+
 function preregister_(p) {
   try {
     const requestId = String(p.requestId || '');
@@ -45,6 +72,7 @@ function preregister_(p) {
     if (!name || name.length > 40 || !/^01[016789][0-9]{7,8}$/.test(phone)) throw Error('신청자 정보 오류');
     if (!PREREG_PLANS.includes(plan) || !PREREG_ROUNDS.includes(round) || !PREREG_TIMES.includes(time)) throw Error('선택 항목 오류');
     if (p.consent !== 'yes') throw Error('동의 오류');
+    let isNew = false;
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
@@ -62,8 +90,13 @@ function preregister_(p) {
         for (const [key,value] of Object.entries(record)) row[columns[key]] = value;
         sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);
         SpreadsheetApp.flush();
+        isNew = true;
       }
     } finally { lock.releaseLock(); }
+    // 시트 저장이 끝난 뒤 알림 메일 (메일이 실패해도 신청은 저장된 상태로 둡니다)
+    if (isNew) {
+      try { sendPreregMail_({ name, phone, plan, round, time }); } catch(mailErr) { console.error(mailErr); }
+    }
   } catch(err) { console.error(err); }
   return HtmlService.createHtmlOutput('<!doctype html><html><body>접수 처리 완료</body></html>');
 }
