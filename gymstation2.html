@@ -120,7 +120,10 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
 .event[hidden]{display:none}
 .event__head{text-align:center}
 .event__open{display:inline-block;padding:8px 26px;background:var(--green);color:#fff;font:italic 900 15px var(--en);letter-spacing:.14em;transform:skewX(-14deg);box-shadow:0 10px 30px -8px rgba(254,98,1,.7)}
-.event__head h2{margin-top:18px;font-size:clamp(30px,4.6vw,52px)}
+.event__grand{margin-top:22px;font-size:clamp(44px,8vw,96px);font-weight:900;line-height:1.05;letter-spacing:-.045em}
+.event__grand em{font-style:normal;color:var(--green);text-shadow:0 0 30px rgba(254,98,1,.45)}
+.event__grand small{display:block;margin-top:10px;font-size:.5em;letter-spacing:-.02em}
+.event__head h2{margin-top:30px;font-size:clamp(22px,3vw,32px);color:rgba(255,255,255,.92)}
 .event__date{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:0 18px;font-weight:700;font-size:17px;color:rgba(255,255,255,.88);position:relative}
 .event__date::before,.event__date::after{content:"";position:absolute;top:50%;width:46px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5))}
 .event__date::before{right:100%}
@@ -210,6 +213,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
 .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 16px;color:#fff;font-weight:800;font-size:16px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
 .gallery figcaption::before{content:"";display:inline-block;width:4px;height:14px;background:var(--green);margin-right:10px;transform:skewX(-15deg)}
 .g1{grid-row:span 2}
+.g4{grid-column:span 2}
 
 /* 이용요금 */
 .membership{background:#f3f2ee}
@@ -354,7 +358,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  .plan-nav button.on::before{width:20px;border-radius:4px;background:var(--green)}
  .price-foot{margin-top:28px}
  .gallery{grid-template-columns:1fr 1fr;grid-template-rows:240px 170px 170px}
- .g1{grid-column:span 2;grid-row:auto}
+ .g1,.g4{grid-column:span 2;grid-row:auto}
  .sec-head--row p{text-align:left}
  .footer__legal{text-align:left}
  .mobile-cta{display:grid;grid-template-columns:.8fr .9fr 2fr;gap:8px;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;transform:translateY(140%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
@@ -461,7 +465,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
   <nav class="nav" aria-label="주요 메뉴">
    <a href="#program">프로그램</a>
    <a href="#pt">1:1 PT</a>
-   <a href="#facility">시설 · 투어</a>
+   <a href="#facility">시설</a>
    <a href="#membership">이용요금</a>
    <a href="#location">오시는 길</a>
   </nav>
@@ -475,12 +479,12 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  <div class="hero__shade"></div>
  <svg class="hero__arc ribbons" viewBox="0 0 640 300" aria-hidden="true"><g><path d="M0 250 H180 C214 250 232 238 252 212 L338 100 C358 74 378 62 412 62 H640"/><path d="M60 290 H240 C274 290 292 278 312 252 L398 140 C418 114 438 102 472 102 H700"/><path d="M120 330 H300 C334 330 352 318 372 292 L458 180 C478 154 498 142 532 142 H760"/></g></svg>
  <div class="wrap hero__inner">
-  <span class="tag reveal"><i></i>GRAND OPEN · 천호점</span>
+  <span class="tag reveal"><i></i>12.28 GRAND OPEN · 천호점</span>
   <h1 class="reveal" style="--d:.08s">운동할 때만큼은,<br><em>여유롭게</em></h1>
   <p class="reveal" style="--d:.16s"><b>회원 정원제</b>로 완성하는 쾌적한 공간. <br>여유로운 공간을 위해 정해진 인원만 등록을 받습니다.</p>
   <div class="hero__cta reveal" style="--d:.24s">
    <a href="#event" class="btn btn--green" id="heroCta">사전 등록 이벤트 <span aria-hidden="true">→</span></a>
-   <a href="#facility" class="btn btn--line">360° 둘러보기</a>
+   <a href="#facility" class="btn btn--line">시설 둘러보기</a>
   </div>
  </div>
  <a href="#event" class="hero__scroll" aria-label="아래로">SCROLL</a>
@@ -491,6 +495,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  <div class="wrap">
   <div class="event__head reveal">
    <span class="event__open">GRAND OPEN</span>
+   <p class="event__grand"><em>12월 28일 월요일</em><small>그랜드 오픈</small></p>
    <h2><span class="ev-round">1차</span> 사전 등록 이벤트</h2>
    <p class="event__date"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="ev-until">12월 20일(일)까지</span><b class="dday ev-dday" hidden></b></p>
   </div>
@@ -582,20 +587,21 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  <div class="wrap">
   <div class="sec-head sec-head--row reveal">
    <div><span class="eyebrow">FACILITY</span><h2>공간이 다르면<br>운동이 달라집니다</h2></div>
-   <p>360° 투어로 센터 안을<br>미리 둘러보세요.</p>
+   <p>프리웨이트부터 유산소, 편의시설까지<br>운동에 필요한 모든 것.</p>
   </div>
+  <!-- 360° 투어: 리모델링 예정이라 잠시 숨김. 다시 열 때 이 주석과 아래 스크립트의 TOUR_ON을 true로 바꿔 주세요
   <div class="tour reveal" id="tour">
    <span class="tour__badge"><i></i>360° TOUR</span>
    <iframe id="tourFrame" title="짐스테이션 360도 센터 투어" loading="lazy" allowfullscreen allow="autoplay; accelerometer; gyroscope; fullscreen; xr-spatial-tracking"></iframe>
    <button type="button" class="tour__guard" id="tourGuard"><span>눌러서 360° 둘러보기 ↗</span></button>
   </div>
+  -->
   <span class="swipe">시설 사진은 옆으로 넘겨 보세요 →</span>
   <div class="gallery">
    <figure class="g1 reveal"><div class="photo" style="background-image:url('assets/programs/fitness/4.jpg')"></div><figcaption>프리웨이트 존</figcaption></figure>
-   <figure class="g2 reveal" style="--d:.06s"><div class="photo" style="background-image:url('assets/programs/fitness/3.jpg')"></div><figcaption>머신 존</figcaption></figure>
-   <figure class="g3 reveal" style="--d:.12s"><div class="photo" style="background-image:url('assets/programs/fitness/1.jpg')"></div><figcaption>유산소 존</figcaption></figure>
-   <figure class="g4 reveal" style="--d:.18s"><div class="photo" style="background-image:url('assets/programs/fitness/2.jpg')"></div><figcaption>PT 존</figcaption></figure>
-   <figure class="g5 reveal" style="--d:.24s"><div class="photo" style="background-image:url('assets/programs/fitness/231213.jpg')"></div><figcaption>락커 · 샤워</figcaption></figure>
+   <figure class="g2 reveal" style="--d:.06s"><div class="photo" style="background-image:url('assets/programs/fitness/1.jpg')"></div><figcaption>머신 존</figcaption></figure>
+   <figure class="g3 reveal" style="--d:.12s"><div class="photo" style="background-image:url('assets/programs/fitness/2.jpg')"></div><figcaption>유산소 존</figcaption></figure>
+   <figure class="g4 reveal" style="--d:.18s"><div class="photo" style="background-image:url('assets/gymstation/brink.jpg');background-position:center 40%"></div><figcaption>편의시설 · 브링크 AI 비타민 정수기</figcaption></figure>
   </div>
  </div>
 </section>
@@ -761,11 +767,14 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  onScroll();
 
  // 360° 투어 (덤벨 존부터 시작) — 화면 가까이 왔을 때 불러옵니다
+ var TOUR_ON=false; // 리모델링 후 투어를 다시 열 때 true
+ if(TOUR_ON){
  var TOUR='https://tour.panoee.net/iframe/6ae32946b2f1e77955a22a60?embedFullscreen=1&embedVr=1&embedGyro=1',SCENE='6aeafbf2e34cb17d914fa193';
  var frame=document.getElementById('tourFrame'),tour=document.getElementById('tour');
  function loadTour(){if(!frame.src)frame.src=TOUR+'&scene='+SCENE+'&scene='+SCENE}
  if('IntersectionObserver'in window){var tio=new IntersectionObserver(function(es){if(es[0].isIntersecting){loadTour();tio.disconnect()}},{rootMargin:'600px 0px'});tio.observe(tour)}else loadTour();
  document.getElementById('tourGuard').addEventListener('click',function(){loadTour();tour.classList.add('on');if(typeof rafikTrack==='function')rafikTrack('tour_interact')});
+ }
 
  // 그랜드 오픈 사전 등록 이벤트 — 날짜(한국 시간)에 따라 1차 → 2차 → 종료로 자동 전환됩니다
  // 남은 자리: 실제 등록 현황에 맞춰 숫자를 바꿔 주세요 (null이면 표시 안 함, 0이면 "마감")
