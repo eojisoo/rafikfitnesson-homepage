@@ -213,7 +213,6 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
 .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 16px;color:#fff;font-weight:800;font-size:16px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
 .gallery figcaption::before{content:"";display:inline-block;width:4px;height:14px;background:var(--green);margin-right:10px;transform:skewX(-15deg)}
 .g1{grid-row:span 2}
-.g4{grid-column:span 2}
 
 /* 이용요금 */
 .membership{background:#f3f2ee}
@@ -360,7 +359,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
  .plan-nav button.on::before{width:20px;border-radius:4px;background:var(--green)}
  .price-foot{margin-top:28px}
  .gallery{grid-template-columns:1fr 1fr;grid-template-rows:240px 170px 170px}
- .g1,.g4{grid-column:span 2;grid-row:auto}
+ .g1{grid-column:span 2;grid-row:auto}
  .sec-head--row p{text-align:left}
  .footer__legal{text-align:left}
  .mobile-cta{display:grid;grid-template-columns:.8fr .9fr 2fr;gap:8px;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;transform:translateY(140%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
@@ -599,11 +598,12 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
   -->
   <span class="swipe">시설 사진은 옆으로 넘겨 보세요 →</span>
   <div class="gallery">
-   <figure class="g1 reveal"><div class="photo" style="background-image:url('assets/programs/fitness/4.jpg')"></div><figcaption>프리웨이트 존</figcaption></figure>
-   <figure class="g2 reveal" style="--d:.06s"><div class="photo" style="background-image:url('assets/programs/fitness/1.jpg')"></div><figcaption>머신 존</figcaption></figure>
-   <figure class="g3 reveal" style="--d:.12s"><div class="photo" style="background-image:url('assets/programs/fitness/2.jpg')"></div><figcaption>유산소 존</figcaption></figure>
-   <figure class="g4 reveal" style="--d:.18s"><div class="photo" style="background-image:url('assets/gymstation/brink.jpg');background-position:center 40%"></div><figcaption>편의시설 · 브링크 AI 비타민 정수기</figcaption></figure>
-  </div>
+ <figure class="g1 reveal"><div class="photo" style="background-image:url('assets/gymstation/facility-rack.jpg');background-position:center 60%"></div><figcaption>프리웨이트 존 · 파워랙</figcaption></figure>
+ <figure class="g2 reveal" style="--d:.06s"><div class="photo" style="background-image:url('assets/gymstation/facility-dumbbell.jpg');background-position:center 62%"></div><figcaption>덤벨 존</figcaption></figure>
+ <figure class="g3 reveal" style="--d:.12s"><div class="photo" style="background-image:url('assets/gymstation/facility-machine.jpg');background-position:center 55%"></div><figcaption>머신 존</figcaption></figure>
+ <figure class="g4 reveal" style="--d:.18s"><div class="photo" style="background-image:url('assets/gymstation/facility-cardio.jpg');background-position:center 60%"></div><figcaption>유산소 존</figcaption></figure>
+ <figure class="g5 reveal" style="--d:.24s"><div class="photo" style="background-image:url('assets/gymstation/brink.jpg');background-position:center 40%"></div><figcaption>편의시설 · 브링크 AI 비타민 정수기</figcaption></figure>
+</div>
  </div>
 </section>
 
@@ -650,7 +650,7 @@ h2{font-size:clamp(28px,4.2vw,48px);line-height:1.24;font-weight:900;letter-spac
      <div class="term" data-m="3" data-reg="240000" data-sale="65900"><dt>3개월</dt><dd><b>월 <span class="mo">65,900</span>원</b><small><s class="reg">240,000원</s>총 <span class="tot">197,700</span>원</small></dd></div>
     </dl>
     <ul class="benefits">
-     <li>헬스 이용</li><li>수건 제공</li><li>운동복 제공</li><li>개인락커</li><li>PT 월 2회 (이월 불가)</li><li>음료 무제한 (1일 1회)</li><li>요가 · 필라테스 · 바레 각 3회 쿠폰</li>
+     <li>헬스 이용</li><li>수건 제공</li><li>운동복 제공</li><li>개인락커</li><li>PT 월 2회 (이월 불가)</li><li>음료 무제한</li><li>요가 · 필라테스 · 바레 쿠폰</li>
     </ul>
     <a href="#contact" class="btn btn--outline btn--block" data-plan="시그니처">시그니처 상담하기</a>
    </article>
