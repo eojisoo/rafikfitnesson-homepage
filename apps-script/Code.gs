@@ -101,6 +101,82 @@ function preregister_(p) {
   return HtmlService.createHtmlOutput('<!doctype html><html><body>접수 처리 완료</body></html>');
 }
 
+// 7day pass 체험권 신청 (랜딩페이지 /7daypass/, /gymstation-7daypass/)
+// 상품 시트와 무관하게 아래 목록의 상품만 받습니다. 가격·구성이 바뀌면 여기와 각 페이지를 함께 고치세요.
+const TRIAL_SHEET_NAME = '체험권 신청';
+const TRIAL_HEADERS = ['접수일시','신청번호','브랜드','상품','가격','이름','연락처','개인정보동의','처리상태','확인토큰'];
+const TRIAL_PRODUCTS = {
+  'pass-7day-c':    { brand: '라피끄 요가&필라테스 강동천호점', name: '7day pass (요가 1회 · 필라테스 1회 + 헬스 7일)', price: 35000 },
+  'gym-7day-pt2-c': { brand: '짐스테이션 천호점', name: '7day pass (헬스 7일 + 정규 PT 2회)', price: 39000 }
+};
+
+function trialSheet_() {
+  const book = SpreadsheetApp.openById(PRIVATE_APPLICATION_SPREADSHEET_ID);
+  let sheet = book.getSheetByName(TRIAL_SHEET_NAME);
+  if (!sheet) sheet = book.insertSheet(TRIAL_SHEET_NAME);
+  if (sheet.getLastRow() === 0) sheet.getRange(1,1,1,TRIAL_HEADERS.length).setValues([TRIAL_HEADERS]);
+  return sheet;
+}
+
+function sendTrialMail_(r) {
+  const to = notifyRecipients_();
+  if (!to) return;
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const tel = r.phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+  const when = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  const sheetUrl = SpreadsheetApp.openById(PRIVATE_APPLICATION_SPREADSHEET_ID).getUrl();
+  const rows = [['접수일시',when],['브랜드',r.brand],['상품',r.product],['가격',r.price.toLocaleString('ko-KR') + '원'],['이름',r.name],['연락처',tel]];
+  const text = r.brand + ' 체험권 신청이 접수되었습니다.\n\n' + rows.map(x => x[0] + ': ' + x[1]).join('\n') + '\n\n신청 시트: ' + sheetUrl;
+  const html = '<p>' + esc(r.brand) + ' <b>체험권 신청</b>이 접수되었습니다.</p><table cellpadding="6" style="border-collapse:collapse;font-size:14px">' +
+    rows.map(x => '<tr><td style="color:#666;border-bottom:1px solid #eee">' + x[0] + '</td><td style="border-bottom:1px solid #eee"><b>' + esc(x[1]) + '</b></td></tr>').join('') +
+    '</table><p><a href="tel:' + r.phone + '">전화 걸기</a> · <a href="' + sheetUrl + '">신청 시트 열기</a></p>';
+  MailApp.sendEmail({ to: to, subject: '[체험권 신청] ' + r.brand + ' · ' + r.name, body: text, htmlBody: html, name: '체험권 신청' });
+}
+
+// 배포 전에 Apps Script 편집기에서 한 번 실행해 시험 메일을 받아 보세요.
+function testTrialMail() {
+  const p = TRIAL_PRODUCTS['gym-7day-pt2-c'];
+  sendTrialMail_({ brand: p.brand, product: p.name, price: p.price, name: '테스트', phone: '01012345678' });
+}
+
+function trial_(p) {
+  try {
+    const requestId = String(p.requestId || '');
+    const token = String(p.token || '');
+    const name = String(p.name || '').trim();
+    const phone = String(p.phone || '').replace(/\D/g,'');
+    const item = TRIAL_PRODUCTS[String(p.productId || '')];
+    if (!/^[a-zA-Z0-9-]{10,100}$/.test(requestId) || !/^[a-zA-Z0-9-]{20,150}$/.test(token)) throw Error('신청번호 오류');
+    if (!item) throw Error('상품 오류');
+    if (!name || name.length > 40 || !/^01[016789][0-9]{7,8}$/.test(phone)) throw Error('신청자 정보 오류');
+    if (p.consent !== 'yes') throw Error('동의 오류');
+    let isNew = false;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const sheet = trialSheet_();
+      const columns = headers_(sheet);
+      const existing = sheet.getLastRow() > 1 ? sheet.getRange(2,columns['신청번호']+1,sheet.getLastRow()-1,1).getDisplayValues().flat() : [];
+      if (existing.indexOf(requestId) === -1) {
+        const safe = v => "'" + String(v).replace(/[\r\n]/g,' ');
+        const record = {
+          '접수일시':new Date(), '신청번호':safe(requestId), '브랜드':item.brand, '상품':item.name, '가격':item.price,
+          '이름':safe(name), '연락처':safe(phone), '개인정보동의':'동의', '처리상태':'신규', '확인토큰':safe(token)
+        };
+        const row = Array(sheet.getLastColumn()).fill('');
+        for (const [key,value] of Object.entries(record)) row[columns[key]] = value;
+        sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);
+        SpreadsheetApp.flush();
+        isNew = true;
+      }
+    } finally { lock.releaseLock(); }
+    if (isNew) {
+      try { sendTrialMail_({ brand: item.brand, product: item.name, price: item.price, name, phone }); } catch(mailErr) { console.error(mailErr); }
+    }
+  } catch(err) { console.error(err); }
+  return HtmlService.createHtmlOutput('<!doctype html><html><body>접수 처리 완료</body></html>');
+}
+
 function headers_(sheet) {
   const h = sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
   return Object.fromEntries(h.map((name,i) => [name, i]));
@@ -109,6 +185,7 @@ function headers_(sheet) {
 function doPost(e) {
   const p = e && e.parameter || {};
   if (p.kind === 'preregister') return preregister_(p);
+  if (p.kind === 'trial') return trial_(p);
   let ok = false, message = '신청 처리 중 오류가 발생했습니다.';
   try {
     const requestId = String(p.requestId || '');
@@ -177,9 +254,10 @@ function doGet(e) {
   let saved = false;
   const extra = {};
   if (p.ping === 'prereg') extra.prereg = true; // 사전 등록 기능이 배포됐는지 페이지가 확인하는 용도
+  if (p.ping === 'trial') extra.trial = true;   // 체험권 신청 기능이 배포됐는지 확인하는 용도
   try {
     if (/^[a-zA-Z0-9-]{10,100}$/.test(requestId) && /^[a-zA-Z0-9-]{20,150}$/.test(token)) {
-      const sheet = p.kind === 'preregister' ? preregSheet_() : applicationSheet_();
+      const sheet = p.kind === 'preregister' ? preregSheet_() : p.kind === 'trial' ? trialSheet_() : applicationSheet_();
       const columns = headers_(sheet);
       if (sheet.getLastRow() > 1) {
         const rows = sheet.getRange(2,1,sheet.getLastRow()-1,sheet.getLastColumn()).getDisplayValues();

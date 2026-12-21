@@ -237,19 +237,19 @@ footer .logo{margin-top:64px;height:52px}
  else if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting){if(!v.src&&v.dataset.src)v.src=v.dataset.src;v.play().catch(function(){})}else v.pause()})},{rootMargin:'200px 0px'});vids.forEach(function(v){io.observe(v)})}
 })();
 (function(){
- // 신청 접수: 홈페이지 회원권 신청과 같은 Apps Script를 씁니다. 상품 시트에 아래 id의 상품이 있어야 접수됩니다.
+ // 신청 접수: Apps Script 체험권 신청(kind=trial) → 비공개 신청 시트 '체험권 신청' 탭에 저장되고 알림 메일이 갑니다.
  var ENDPOINT='https://script.google.com/macros/s/AKfycbyLyxj0sPo33GVdzgObzReAgmr6MFsnE9ch5o71j3brsh_AwAd3YMAJLFj5x17GvYPO/exec';
- var SHEET='https://docs.google.com/spreadsheets/d/e/2PACX-1vQ62Y06eHzdAWQaeszEGquKBpiGXq87Y4tYpmO7AZT9I1LuddaFzkNKSAs8toPEb8T8BUbj_mx_U0hs/pub?output=csv';
- var PRODUCT='pass-7day-c',PRICE='35000',TEL='010-9593-0870';
+ var PRODUCT='pass-7day-c',TEL='010-9593-0870';
  var form=document.getElementById('passForm'),btn=form.querySelector('.submit'),st=form.querySelector('.status'),phone=form.elements.phone,busy=false;
  function say(m,err){st.textContent=m;st.classList.toggle('err',!!err)}
  function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
  phone.addEventListener('input',function(){var d=phone.value.replace(/\D/g,'').slice(0,11);phone.value=d.length<4?d:d.length<8?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4)});
- // 상품 시트에 체험권이 같은 가격으로 판매 중인지 확인
- function ready(){return fetch(SHEET,{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){return t.split(/\r?\n/).some(function(l){return l.indexOf(PRODUCT+',cheonho,')===0&&l.replace(/[",\s원₩]/g,'').indexOf(PRICE)>-1&&/,(TRUE|true|1|판매중|Y)(,|$)/.test(l)})}).catch(function(){return false})}
- function saved(id,token){return new Promise(function(res){var cb='rafikCallback_'+Math.random().toString(36).slice(2),s=document.createElement('script'),t=setTimeout(function(){end(false)},8000);
+ // 서버에 체험권 신청 기능이 배포됐는지 확인
+ function jsonp(params){return new Promise(function(res){var cb='rafikCallback_'+Math.random().toString(36).slice(2),s=document.createElement('script'),t=setTimeout(function(){end(null)},8000);
   function end(v){clearTimeout(t);window[cb]=function(){};s.remove();res(v)}
-  window[cb]=function(d){end(!!(d&&d.saved))};s.onerror=function(){end(false)};s.src=ENDPOINT+'?'+new URLSearchParams({requestId:id,token:token,callback:cb});document.body.appendChild(s)})}
+  window[cb]=function(d){end(d||null)};s.onerror=function(){end(null)};params.callback=cb;s.src=ENDPOINT+'?'+new URLSearchParams(params);document.body.appendChild(s)})}
+ function ready(){return jsonp({ping:'trial'}).then(function(d){return !!(d&&d.trial)})}
+ function saved(id,token){return jsonp({kind:'trial',requestId:id,token:token}).then(function(d){return !!(d&&d.saved)})}
  function confirmSaved(id,token,n){return saved(id,token).then(function(ok){return ok||n<=1?ok:wait(2000).then(function(){return confirmSaved(id,token,n-1)})})}
  form.addEventListener('submit',function(e){
   e.preventDefault();if(busy)return;
@@ -262,7 +262,7 @@ footer .logo{margin-top:64px;height:52px}
   ready().then(function(ok){
    if(!ok)return say('온라인 신청을 준비 중입니다. '+TEL+'으로 문의해 주세요.',true);
    var id=crypto.randomUUID(),token=crypto.randomUUID()+'-'+crypto.randomUUID();
-   var body=new URLSearchParams({requestId:id,token:token,branch:'cheonho',productId:PRODUCT,name:name,phone:tel,startDate:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}),consent:'yes'});
+   var body=new URLSearchParams({kind:'trial',requestId:id,token:token,productId:PRODUCT,name:name,phone:tel,consent:'yes'});
    return fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:body}).then(function(){return confirmSaved(id,token,8)}).then(function(done){
     if(!done)throw 0;
     form.reset();say('신청이 접수되었습니다. 담당자가 확인 후 연락드리겠습니다.');
