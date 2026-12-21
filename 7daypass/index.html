@@ -139,6 +139,19 @@ footer .logo{margin-top:64px;height:52px}
 .legal{margin-top:20px;padding-top:24px;border-top:1px solid #4A423B;line-height:23.5px}
 
 @media(max-width:350px){h2.en{font-size:32px}.hero h1{font-size:50px}.class h3{font-size:19px}}
+
+/* 신청 완료 팝업 */
+.done{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.done[hidden]{display:none}
+.done__box{width:100%;max-width:340px;padding:34px 24px 24px;border-radius:16px;background:#fff;color:#111;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateY(12px) scale(.97);opacity:0}}
+.done__icon{display:block;width:58px;height:58px;margin:0 auto;border-radius:50%;background:var(--moss);color:#fff;font-size:28px;line-height:58px;font-weight:800}
+.done h2{margin-top:16px;font-size:20px;line-height:28px;font-weight:800;letter-spacing:-.02em}
+.done p{margin-top:8px;color:#666;font-size:14px;line-height:22px}
+.done dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:18px;padding:14px 16px;border-radius:10px;background:#F4F4F2;text-align:left;font-size:13px;line-height:20px}
+.done dt{color:#888}
+.done dd{font-weight:700}
+.done button{display:block;width:100%;height:48px;margin-top:20px;border:0;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -229,6 +242,16 @@ footer .logo{margin-top:64px;height:52px}
  <div class="legal">상호명 : 라피끄피트니스온천호역점<br>대표자 : 안종훈<br>사업자등록번호 : 885-01-02600</div>
 </footer>
 
+<div class="done" id="done" role="dialog" aria-modal="true" aria-labelledby="doneTitle" hidden>
+ <div class="done__box">
+  <span class="done__icon" aria-hidden="true">✓</span>
+  <h2 id="doneTitle">신청이 완료되었습니다</h2>
+  <p>담당자가 확인 후<br>입력하신 번호로 연락드리겠습니다.</p>
+  <dl><dt>이름</dt><dd id="doneName"></dd><dt>연락처</dt><dd id="donePhone"></dd><dt>상품</dt><dd>7day pass · 35,000원<br>요가 1회 · 필라테스 1회 + 헬스 7일</dd></dl>
+  <button type="button" id="doneClose">확인</button>
+ </div>
+</div>
+
 <script>
 (function(){
  var still=(navigator.connection&&navigator.connection.saveData)||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -251,6 +274,12 @@ footer .logo{margin-top:64px;height:52px}
  function ready(){return jsonp({ping:'trial'}).then(function(d){return !!(d&&d.trial)})}
  function saved(id,token){return jsonp({kind:'trial',requestId:id,token:token}).then(function(d){return !!(d&&d.saved)})}
  function confirmSaved(id,token,n){return saved(id,token).then(function(ok){return ok||n<=1?ok:wait(2000).then(function(){return confirmSaved(id,token,n-1)})})}
+ var done=document.getElementById('done');
+ function openDone(){done.hidden=false;document.body.style.overflow='hidden';document.getElementById('doneClose').focus()}
+ function closeDone(){done.hidden=true;document.body.style.overflow=''}
+ document.getElementById('doneClose').addEventListener('click',closeDone);
+ done.addEventListener('click',function(e){if(e.target===done)closeDone()});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!done.hidden)closeDone()});
  form.addEventListener('submit',function(e){
   e.preventDefault();if(busy)return;
   var name=form.elements.name.value.trim(),tel=phone.value.replace(/\D/g,'');
@@ -265,7 +294,8 @@ footer .logo{margin-top:64px;height:52px}
    var body=new URLSearchParams({kind:'trial',requestId:id,token:token,productId:PRODUCT,name:name,phone:tel,consent:'yes'});
    return fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:body}).then(function(){return confirmSaved(id,token,8)}).then(function(done){
     if(!done)throw 0;
-    form.reset();say('신청이 접수되었습니다. 담당자가 확인 후 연락드리겠습니다.');
+    document.getElementById('doneName').textContent=name;document.getElementById('donePhone').textContent=phone.value;
+    form.reset();say('');openDone();
    });
   }).catch(function(){say('접수 여부를 확인하지 못했습니다. 다시 신청하지 마시고 '+TEL+'으로 문의해 주세요.',true)}).then(function(){busy=false;btn.disabled=false});
  });
