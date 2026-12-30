@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>
+// ▼ Apps Script 배포 후 받은 웹 앱 URL(/exec로 끝나는 주소)을 따옴표 안에 붙여넣으세요.
+const GAS_URL = "https://script.google.com/macros/s/AKfycbw-BFWqoV1l9cjUeM6xHXRLkpqdHl9fbPCX3F3HXjo9IWR_FiooSXY3Gy1OBx6xDe8Yqg/exec";
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>7day pass 39,000원 | 짐스테이션 천호점</title>
@@ -104,6 +108,18 @@ h2.en{font-size:32px;line-height:35px}
 .class p{margin-top:6px;color:#D9D9D9;font-size:11px;line-height:16px;letter-spacing:-.03em}
 
 
+/* 7. FOR YOU */
+.stories{padding:68px 16px 60px;background:#F5F6F4}
+.stories h2{text-align:center;white-space:nowrap}
+.stories>p{margin-top:14px;color:var(--gray);font-size:14px;line-height:22px;text-align:center}
+.review{margin-top:24px;padding:31px 20px 32px;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.05)}
+h2+p+.review{margin-top:40px}
+.stars{color:var(--blue);font-size:12px;line-height:22px;font-weight:800;letter-spacing:.14em}
+.review h3{margin-top:14px;font-size:17px;line-height:26px;font-weight:800;letter-spacing:-.01em}
+.review h4{margin-top:12px;font-size:15px;line-height:24px;font-weight:700;color:#3A3F3C;letter-spacing:-.02em}
+.review p{margin-top:9px;color:var(--gray);font-size:14px;line-height:22.4px}
+.review strong{display:block;margin-top:14px;padding-top:14px;border-top:1px solid #ECEDEA;color:var(--ink);font-size:14px;line-height:22px}
+
 /* 8. FAQ */
 .faq{padding:112px 20px 0;background:var(--ink);color:#fff}
 .faq h2{font-size:40px;line-height:44px;text-align:center}
@@ -141,6 +157,31 @@ footer .logo img{height:44px}
 .done dd{font-weight:700}
 .done button{display:block;width:100%;height:48px;margin-top:20px;border:0;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 </style>
+<link rel="preconnect" href="https://pg.minglepay.co.kr">
+<link rel="preload" href="https://pg.minglepay.co.kr/js/pgAsistant.js" as="script">
+<script>
+// 결제창 메시지 가로채기: pgAsistant.js보다 먼저 등록해야 합니다.
+// 취소/실패 시 pgAsistant.js가 현재 페이지로 form을 POST해 정적 호스팅에서 오류가 나므로, 그 전에 fail.html로 보냅니다.
+(function(){
+ var PG_ORIGINS=['https://pg.minglepay.co.kr','https://pg-tst.minglepay.co.kr','https://pg-stg.minglepay.co.kr'];
+ window.addEventListener('message',function(e){
+  if(PG_ORIGINS.indexOf(e.origin)<0)return;
+  var d=e.data;
+  if(!d||typeof d!=='object')return;
+  if(d.action==='closePgPay'){if(window.__gsOnClose)window.__gsOnClose();return}
+  if(Array.isArray(d)&&d[0]==='SUCCESS'){window.__gsAuth=d[1]||null;return}
+  if(String(d.resultCode)==='0000'){window.__gsAuth=d.data||null;return}
+  if(!('resultCode' in d)&&!('data' in d))return;
+  e.stopImmediatePropagation();
+  ['pgPayMask','pgPayWindow'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='none'});
+  var data=d.data||{},o=window.__gsOrder||{};
+  var msg=data.resultMsg||d.resultMsg||'결제가 취소되었거나 완료되지 않았습니다.';
+  var q=new URLSearchParams();if(o.o){q.set('o',o.o);q.set('t',o.t)}q.set('r',String(msg).slice(0,120));
+  location.href='fail.html#'+q.toString();
+ });
+})();
+document.write('<script src="https://pg.minglepay.co.kr/js/pgAsistant.js"><\/script>');
+</script>
 </head>
 <body>
 
@@ -162,10 +203,14 @@ footer .logo img{height:44px}
   <label class="field f1"><span>이름 <em>*</em></span><input name="name" autocomplete="name" maxlength="40" placeholder="홍길동" required></label>
   <label class="field f2"><span>전화번호 <em>*</em></span><input name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required></label>
   <div class="agree"><input type="checkbox" name="agree" id="agree" required><span><label for="agree">개인정보 </label><a href="https://rafikfitnesson.com/privacy.html" target="_blank" rel="noopener">수집 및 이용</a><label for="agree"> 동의</label></span></div>
-  <button class="submit" type="submit">7day pass, 지금 신청하기 →</button>
+  <button class="submit" type="submit">39,000원 결제하고 신청하기 →</button>
   <p class="safe"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M6 0l6 2.3v4C12 10 9.5 12.800 6 14 2.500 12.800 0 10 0 6.300v-4z" fill="#FF9A57"/><path d="M3.300 6.900l2 2 3.500-3.800" fill="none" stroke="#55504C" stroke-width="1.500"/></svg>개인정보는 안전하게 보호됩니다</p>
   <p class="term">체험권은 결제일로부터 15일 안에 사용해야 합니다.</p>
   <p class="status" role="status" aria-live="polite"></p>
+ </form>
+ <!-- 밍글페이 결제 요청 form (name 변경 금지) -->
+ <form name="payInit" method="post" accept-charset="UTF-8" hidden>
+  <input type="hidden" name="mid"><input type="hidden" name="trxCd"><input type="hidden" name="payMethod"><input type="hidden" name="goodsNm"><input type="hidden" name="goodsAmt"><input type="hidden" name="ordNo"><input type="hidden" name="ordNm"><input type="hidden" name="ordTel"><input type="hidden" name="ediDate"><input type="hidden" name="encData"><input type="hidden" name="mbsReserved"><input type="hidden" name="returnUrl">
  </form>
 </section>
 
@@ -178,10 +223,9 @@ footer .logo img{height:44px}
  </div>
  <h2 class="en">WHY<br><span class="blue">GYM STATION?</span></h2>
  <ul>
-  <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>인원정원제로 붐비지 않는 공간</b><p>정해진 인원만 등록을 받아<br>기구를 기다릴 일이 적습니다.</p></li>
-  <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>24시간 · 연중무휴</b><p>새벽이든 밤이든,<br>내 일정에 맞춰 자유롭게 운동하세요.</p></li>
-  <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>프리웨이트부터 유산소까지</b><p>파워랙, 덤벨, 머신, 러닝머신까지<br>운동에 필요한 기구를 갖췄습니다.</p></li>
-  <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>정규 PT 2회로 시작</b><p>전담 트레이너와 함께하는 1:1 PT 2회로<br>나에게 맞는 운동 방법을 찾아보세요.</p></li>
+  <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>인원 정원제로 여유롭게</b><p>정해진 인원만 등록을 받아<br>기구를 기다릴 일이 적습니다.</p></li>
+  <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>24시간 연중무휴</b><p>새벽이든 밤이든,<br>내 일정에 맞춰 자유롭게 운동하세요.</p></li>
+    <li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#FE6201"/><path d="M6.4 9.900l2.500 2.500 4.900-4.800" fill="none" stroke="#fff" stroke-width="2"/></svg><b>정규 PT 2회로 시작</b><p>전담 트레이너와 함께하는 1:1 PT 2회로<br>나에게 맞는 운동 방법을 찾아보세요.</p></li>
  </ul>
 </section>
 
@@ -203,6 +247,14 @@ footer .logo img{height:44px}
  </div>
 </section>
 
+<section class="stories">
+ <h2 class="en">FOR <span class="blue">YOU</span></h2>
+ <p>이런 고민이 있다면, 짐스테이션이 딱 맞습니다.</p>
+ <article class="review"><div class="stars">CASE 01</div><h3>퇴근길 직장인이라면</h3><h4>“저녁에 사람이 많아서 기구 기다리기 싫어요.”</h4><p>정해진 인원만 등록을 받는 인원 정원제라 퇴근 시간에도 기구를 기다릴 일이 적습니다. 짧은 시간에 효율적으로 운동을 마치세요.</p><strong>퇴근 후에도 기다림은 줄이고, 운동에 집중하세요.</strong></article>
+ <article class="review"><div class="stars">CASE 02</div><h3>헬스가 처음이라면</h3><h4>“기구를 쓸 줄 몰라서 창피할 것 같아요.”</h4><p>7day pass에는 전담 트레이너와 함께하는 정규 PT 2회가 포함되어 있습니다. 기구 사용법부터 나에게 맞는 운동 방법까지 차근차근 알려 드립니다.</p><strong>헬스가 처음이어도 괜찮아요. 기구 사용법부터 차근차근 함께합니다.</strong></article>
+ <article class="review"><div class="stars">CASE 03</div><h3>늦게 일이 끝난다면</h3><h4>“마감하고 나면 문 연 헬스장이 없어요.”</h4><p>짐스테이션은 24시간 연중무휴로 운영합니다. 자정이든 새벽이든, 내 일정에 맞춰 운동을 습관으로 만들어 보세요.</p><strong>당신의 하루가 끝나는 시간에도, 운동은 시작할 수 있습니다.</strong></article>
+</section>
+
 <section class="faq">
  <h2 class="en">FAQ</h2>
  <div class="faq__list">
@@ -222,16 +274,6 @@ footer .logo img{height:44px}
  <div class="legal">상호명 : 라피끄피트니스온천호역점<br>대표자 : 안종훈<br>사업자등록번호 : 885-01-02600</div>
 </footer>
 
-<div class="done" id="done" role="dialog" aria-modal="true" aria-labelledby="doneTitle" hidden>
- <div class="done__box">
-  <span class="done__icon" aria-hidden="true">✓</span>
-  <h2 id="doneTitle">신청이 완료되었습니다</h2>
-  <p>담당자가 확인 후<br>입력하신 번호로 연락드리겠습니다.</p>
-  <dl><dt>이름</dt><dd id="doneName"></dd><dt>연락처</dt><dd id="donePhone"></dd><dt>상품</dt><dd>7day pass · 39,000원<br>헬스 7일 + 정규 PT 2회</dd></dl>
-  <button type="button" id="doneClose">확인</button>
- </div>
-</div>
-
 <script>
 (function(){
  var still=(navigator.connection&&navigator.connection.saveData)||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -240,45 +282,54 @@ footer .logo img{height:44px}
  else if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting){if(!v.src&&v.dataset.src)v.src=v.dataset.src;v.play().catch(function(){})}else v.pause()})},{rootMargin:'200px 0px'});vids.forEach(function(v){io.observe(v)})}
 })();
 (function(){
- // 신청 접수: Apps Script 체험권 신청(kind=trial) → 비공개 신청 시트 '체험권 신청' 탭에 저장되고 알림 메일이 갑니다.
- var ENDPOINT='https://script.google.com/macros/s/AKfycbyLyxj0sPo33GVdzgObzReAgmr6MFsnE9ch5o71j3brsh_AwAd3YMAJLFj5x17GvYPO/exec';
- var PRODUCT='gym-7day-pt2-c',TEL='0507-1395-0870';
- var form=document.getElementById('passForm'),btn=form.querySelector('.submit'),st=form.querySelector('.status'),phone=form.elements.phone,busy=false;
+ // 결제: 이름·연락처 → GAS prepare(시트에 NO 저장 + 해시) → 공식 결제창 → GAS approve(최종 승인, 시트 YES)
+ var TEL='0507-1395-0870',GOODS_NM='7day pass 체험권',GOODS_AMT=39000;
+ var form=document.getElementById('passForm'),btn=form.querySelector('.submit'),st=form.querySelector('.status'),phone=form.elements.phone,pay=document.payInit,busy=false;
+ var LABEL=btn.textContent;
  function say(m,err){st.textContent=m;st.classList.toggle('err',!!err)}
- function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+ function lock(t){busy=true;btn.disabled=true;btn.textContent=t}
+ function unlock(){busy=false;btn.disabled=false;btn.textContent=LABEL}
+ function post(params){return fetch(GAS_URL,{method:'POST',body:new URLSearchParams(params)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+ function frag(o){return '#'+new URLSearchParams(o).toString()}
+ function pad(n){return ('0'+n).slice(-2)}
+ function newOrdNo(){var d=new Date(),c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r='',a=new Uint8Array(6);crypto.getRandomValues(a);for(var i=0;i<6;i++)r+=c[a[i]%c.length];
+  return 'GS'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+r}
+ if(GAS_URL)fetch(GAS_URL+'?action=ping').catch(function(){});
  phone.addEventListener('input',function(){var d=phone.value.replace(/\D/g,'').slice(0,11);phone.value=d.length<4?d:d.length<8?d.slice(0,3)+'-'+d.slice(3):d.slice(0,3)+'-'+d.slice(3,d.length-4)+'-'+d.slice(-4)});
- // 서버에 체험권 신청 기능이 배포됐는지 확인
- function jsonp(params){return new Promise(function(res){var cb='rafikCallback_'+Math.random().toString(36).slice(2),s=document.createElement('script'),t=setTimeout(function(){end(null)},8000);
-  function end(v){clearTimeout(t);window[cb]=function(){};s.remove();res(v)}
-  window[cb]=function(d){end(d||null)};s.onerror=function(){end(null)};params.callback=cb;s.src=ENDPOINT+'?'+new URLSearchParams(params);document.body.appendChild(s)})}
- function ready(){return jsonp({ping:'trial'}).then(function(d){return !!(d&&d.trial)})}
- function saved(id,token){return jsonp({kind:'trial',requestId:id,token:token}).then(function(d){return !!(d&&d.saved)})}
- function confirmSaved(id,token,n){return saved(id,token).then(function(ok){return ok||n<=1?ok:wait(2000).then(function(){return confirmSaved(id,token,n-1)})})}
- var done=document.getElementById('done');
- function openDone(){done.hidden=false;document.body.style.overflow='hidden';document.getElementById('doneClose').focus()}
- function closeDone(){done.hidden=true;document.body.style.overflow=''}
- document.getElementById('doneClose').addEventListener('click',closeDone);
- done.addEventListener('click',function(e){if(e.target===done)closeDone()});
- document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!done.hidden)closeDone()});
+ window.__gsOnClose=function(){unlock();say('결제가 취소되었습니다. 다시 시도하시려면 버튼을 눌러 주세요.',true)};
+ window.addEventListener('pageshow',function(e){if(e.persisted)unlock()});
  form.addEventListener('submit',function(e){
   e.preventDefault();if(busy)return;
+  lock('확인 중...');say('');
   var name=form.elements.name.value.trim(),tel=phone.value.replace(/\D/g,'');
-  if(!name){form.elements.name.focus();return say('이름을 입력해 주세요.',true)}
-  if(!/^01[016789]\d{7,8}$/.test(tel)){phone.focus();return say('전화번호를 확인해 주세요.',true)}
-  if(!form.elements.agree.checked)return say('개인정보 수집 및 이용에 동의해 주세요.',true);
-  if(!(window.crypto&&crypto.randomUUID))return say('보안 연결(https)에서 다시 접속해 주세요.',true);
-  busy=true;btn.disabled=true;say('신청을 접수하고 있습니다...');
-  ready().then(function(ok){
-   if(!ok)return say('온라인 신청을 준비 중입니다. '+TEL+'으로 문의해 주세요.',true);
-   var id=crypto.randomUUID(),token=crypto.randomUUID()+'-'+crypto.randomUUID();
-   var body=new URLSearchParams({kind:'trial',requestId:id,token:token,productId:PRODUCT,name:name,phone:tel,consent:'yes'});
-   return fetch(ENDPOINT,{method:'POST',mode:'no-cors',body:body}).then(function(){return confirmSaved(id,token,8)}).then(function(done){
-    if(!done)throw 0;
-    document.getElementById('doneName').textContent=name;document.getElementById('donePhone').textContent=phone.value;
-    form.reset();say('');openDone();
-   });
-  }).catch(function(){say('접수 여부를 확인하지 못했습니다. 다시 신청하지 마시고 '+TEL+'으로 문의해 주세요.',true)}).then(function(){busy=false;btn.disabled=false});
+  function stop(m,el){unlock();if(el)el.focus();say(m,true)}
+  if(!name)return stop('이름을 입력해 주세요.',form.elements.name);
+  if(!/^01[016789]\d{7,8}$/.test(tel))return stop('전화번호를 확인해 주세요.',phone);
+  if(!form.elements.agree.checked)return stop('개인정보 수집 및 이용에 동의해 주세요.');
+  if(!GAS_URL)return stop('온라인 결제를 준비 중입니다. '+TEL+'으로 문의해 주세요.');
+  if(typeof SendPay!=='function')return stop('결제 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.');
+  lock('결제 준비 중...');
+  post({action:'prepare',ordNo:newOrdNo(),name:name,phone:tel,agree:'Y'}).then(function(d){
+   if(!d||!d.ok)throw new Error(d&&d.message||'결제 준비에 실패했습니다.');
+   if(Number(d.goodsAmt)!==GOODS_AMT||d.goodsNm!==GOODS_NM)throw new Error('상품 정보가 일치하지 않습니다. '+TEL+'으로 문의해 주세요.');
+   var v={mid:d.mid,trxCd:'0',payMethod:'CARD',goodsNm:d.goodsNm,goodsAmt:d.goodsAmt,ordNo:d.ordNo,ordNm:name,ordTel:tel,ediDate:d.ediDate,encData:d.encData,mbsReserved:d.ordNo+'_'+d.token,returnUrl:GAS_URL+'?action=mreturn'};
+   Object.keys(v).forEach(function(k){pay.elements[k].value=v[k]});
+   window.__gsOrder={o:d.ordNo,t:d.token};window.__gsAuth=null;
+   lock('결제창 진행 중...');
+   SendPay(pay);
+  }).catch(function(err){stop(err&&err.message&&!/fetch|network|HTTP|JSON/i.test(err.message)?err.message:'서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.')});
  });
+ // PC 결제창 인증 완료 후 pgAsistant.js가 호출 (이름 변경 금지)
+ window.pay_result_submit=function(){
+  var o=window.__gsOrder||{},a=window.__gsAuth||{},f=document.payResult;
+  function g(k){return a[k]!=null?String(a[k]):f&&f.elements&&f.elements[k]?f.elements[k].value:''}
+  lock('결제 승인 중...');
+  post({action:'approve',ordNo:o.o||'',token:o.t||'',resultCode:g('resultCode'),resultMsg:g('resultMsg'),payMethod:g('payMethod'),tid:g('tid'),ediDate:g('ediDate'),mid:g('mid'),goodsAmt:g('goodsAmt'),mbsReserved:g('mbsReserved'),signData:g('signData')}).then(function(d){
+   if(d&&d.state==='YES')location.href='success.html'+frag({o:o.o,t:o.t});
+   else if(d&&d.state==='FAIL')location.href='fail.html'+frag({o:o.o,t:o.t,r:d.message||''});
+   else location.href='fail.html'+frag({o:o.o,t:o.t});
+  }).catch(function(){location.href='fail.html'+frag({o:o.o,t:o.t})});
+ };
 })();
 </script>
 </body>

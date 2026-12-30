@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script>
+// ▼ Apps Script 배포 후 받은 웹 앱 URL(/exec로 끝나는 주소)을 따옴표 안에 붙여넣으세요. (index.html과 같은 주소)
+const GAS_URL = "https://script.google.com/macros/s/AKfycbw-BFWqoV1l9cjUeM6xHXRLkpqdHl9fbPCX3F3HXjo9IWR_FiooSXY3Gy1OBx6xDe8Yqg/exec";
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>결제 미완료 | 짐스테이션 천호점</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--blue:#FE6201;--sky:#FF9A57;--ink:#0D0F0E;--gray:#A9B0AC}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:100%;max-width:480px;min-height:100vh;margin:0 auto;background:var(--ink);color:#fff;font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.6;word-break:keep-all}
+a{color:inherit;text-decoration:none}
+.topbar{height:39px;color:#fff;font-size:12px;line-height:38px;font-weight:800;letter-spacing:.15em;text-align:center;border-bottom:1px solid #232927}
+.nav{padding:20px 16px 0}.nav img{display:block;width:89px;height:34px}
+main{padding:56px 16px 60px}
+.card{padding:36px 20px 28px;border:1px solid rgba(255,255,255,.2);border-top:2px solid var(--sky);border-radius:12px;background:#161A18;text-align:center}
+.icon{display:block;width:62px;height:62px;margin:0 auto;border-radius:50%;background:var(--blue);color:#0D0F0E;font-size:30px;line-height:62px;font-weight:800}
+.icon.wait{background:#2A302D;color:var(--sky)}
+.en{font-family:Montserrat,Pretendard,sans-serif;font-weight:800;letter-spacing:-.01em}
+.tag{display:block;margin-top:22px;color:var(--sky);font-size:12px;letter-spacing:.14em}
+h1{margin-top:8px;font-size:23px;line-height:32px;font-weight:800;letter-spacing:-.02em}
+.desc{margin-top:10px;color:var(--gray);font-size:14px;line-height:22px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin-top:24px;padding:18px 18px;border-radius:10px;background:#0D0F0E;text-align:left;font-size:14px;line-height:21px}
+dt{color:#7E8682}dd{font-weight:700;word-break:break-all}
+.btn{display:block;width:100%;height:54px;margin-top:24px;border:0;border-radius:12px;background:linear-gradient(135deg,#FF9A57,#FE6201);color:#0D0F0E;font:inherit;font-size:16px;font-weight:700;line-height:54px;letter-spacing:.04em;text-align:center;cursor:pointer}
+.btn.line{background:none;border:1.5px solid #3A403D;color:#fff;line-height:51px}
+.note{margin-top:18px;color:#7E8682;font-size:13px;line-height:21px}
+.note a{color:var(--sky);font-weight:700}
+footer{padding:0 16px 40px;color:#7E8682;font-size:12px;line-height:20px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="topbar">TRAIN FREE. FIND YOUR STATION</div>
+<div class="nav"><a href="index.html"><img src="img/logo.webp" alt="GYM STATION 짐스테이션" width="89" height="34"></a></div>
+<main>
+ <div class="card">
+  <span class="icon wait" id="icon" aria-hidden="true">…</span>
+  <span class="tag en">7DAY PASS · PAYMENT</span>
+  <h1 id="title">결제 결과를 확인하고 있습니다</h1>
+  <p class="desc" id="desc">잠시만 기다려 주세요.</p>
+  <div id="vLoad"></div>
+  <div id="vFail" hidden>
+   <dl id="reasonBox" hidden><dt>사유</dt><dd id="reason"></dd></dl>
+   <a class="btn" href="index.html#passForm">다시 신청하기</a>
+   <p class="note">문의: <a href="tel:050713950870">0507-1395-0870</a></p>
+  </div>
+  <div id="vWait" hidden>
+   <p class="note">결제가 이미 처리되었을 수 있으니 <b>다시 결제하지 마세요.</b><br>잠시 후 새로고침하거나 <a href="tel:050713950870">0507-1395-0870</a>으로 문의해 주세요.</p>
+   <button class="btn line" type="button" onclick="location.reload()">새로고침</button>
+  </div>
+ </div>
+</main>
+<footer>짐스테이션 천호점 · 서울특별시 강동구 천호대로 1037, 지하1층</footer>
+<script>
+(function(){
+ var TEL='0507-1395-0870';
+ var h=new URLSearchParams(location.hash.slice(1)),O=h.get('o')||'',T=h.get('t')||'',R=h.get('r')||'';
+ var $=function(id){return document.getElementById(id)};
+ function status(){return fetch(GAS_URL,{method:'POST',body:new URLSearchParams({action:'status',ordNo:O,token:T})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+ function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+ // PROCESSING이면 몇 번 더 조회 (서버가 거래 조회로 확인)
+ function poll(n){return status().then(function(d){return d&&d.state==='PROCESSING'&&n>1?wait(3000).then(function(){return poll(n-1)}):d})}
+ function won(n){return Number(n).toLocaleString('ko-KR')+'원'}
+ function show(id,icon,iconCls,title,desc){['vLoad','vOk','vFail','vWait'].forEach(function(v){var el=$(v);if(el)el.hidden=v!==id});
+  $('icon').textContent=icon;$('icon').className='icon'+(iconCls?' '+iconCls:'');$('title').textContent=title;$('desc').textContent=desc}
+ function failed(msg){
+  if(msg){$('reason').textContent=msg;$('reasonBox').hidden=false}
+  show('vFail','!','','결제가 완료되지 않았습니다','결제가 취소되었거나 실패했습니다. 청구된 금액은 없습니다.');
+ }
+ function unsure(){show('vWait','…','wait','결제 결과를 확인하지 못했습니다','결제 결과가 아직 확인되지 않았습니다.')}
+ // 주문 정보가 없으면(결제창 진입 전 취소 등) 사유만 표시
+ if(!O||!T)return failed(R||'결제가 진행되지 않았습니다.');
+ if(!GAS_URL)return unsure();
+ // 먼저 status 조회: 이미 결제됐으면 성공 화면으로, 불확실하면 재결제 유도 안 함
+ poll(3).then(function(d){
+  if(d&&d.state==='YES')location.replace('success.html#'+new URLSearchParams({o:O,t:T}));
+  else if(d&&(d.state==='FAIL'||d.state==='NO'))failed(d.message||R||'결제가 취소되었습니다.');
+  else unsure();
+ }).catch(unsure);
+})();
+</script>
+</body>
+</html>
